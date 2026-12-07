@@ -3,13 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Hosford Essay Builder — APA Format</title>
-  <script>
-    (function () {
-      var p = new URLSearchParams(window.location.search);
-      document.documentElement.setAttribute('data-app-mode', p.get('mode') === 'student' ? 'student' : 'teacher');
-    })();
-  </script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src https://www.youtube-nocookie.com; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Essay Blocks — APA Format</title>
+  <script src="mode-init.js"></script>
   <link rel="stylesheet" href="style.css">
   <script src="citations.js" defer></script>
   <script src="export.js" defer></script>
@@ -25,13 +22,14 @@
         <div class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 36 36" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg">
             <rect width="36" height="36" rx="8" fill="#1F7A99" />
-            <path d="M18 7L10 11.5V18.5C10 23.8 13.4 27.9 18 29.5C22.6 27.9 26 23.8 26 18.5V11.5L18 7Z" fill="#061A22" stroke="#7CC9E8" stroke-width="1.75" />
-            <path d="M14 14.5L16 17.5L18 15.5L20 17.5L22 14.5V22.5H19.8V19.2L18 20.8L16.2 19.2V22.5H14V14.5Z" fill="#7CC9E8" />
+            <rect x="8" y="8" width="20" height="5.5" rx="2" fill="#7CC9E8" />
+            <rect x="8" y="15.25" width="14" height="5.5" rx="2" fill="#FFFFFF" />
+            <rect x="8" y="22.5" width="20" height="5.5" rx="2" fill="#061A22" stroke="#7CC9E8" stroke-width="1.5" />
           </svg>
         </div>
         <div class="brand-text">
-          <h1 class="app-title">Hosford Essay Builder</h1>
-          <p class="app-subtitle" id="app-subtitle">Hosford Middle School Writing Studio &middot; APA</p>
+          <h1 class="app-title">Essay Blocks</h1>
+          <p class="app-subtitle" id="app-subtitle">Structured Student Writing Studio &middot; APA</p>
         </div>
       </div>
 

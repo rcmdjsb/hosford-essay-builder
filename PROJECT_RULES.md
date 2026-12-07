@@ -1,26 +1,27 @@
-# Hosford Essay Builder — Project Rules & Architecture
+# Essay Blocks — Project Rules & Architecture
 
 ## 1. Mission & Audience
-**Hosford Essay Builder** is a clean, distraction-free, multi-page student essay writing web application built for **Hosford Middle School** students on Chromebooks and desktop browsers. Every paragraph is broken into scaffolded, chunked boxes on its own wizard page, then automatically stitched into a properly formatted MLA essay ready for Google Docs or PDF export.
+**Essay Blocks** is a clean, distraction-free, multi-page student essay writing web application built for middle school students on Chromebooks and desktop browsers. Every paragraph is broken into scaffolded, chunked blocks on its own wizard page, then automatically stitched into a properly formatted MLA, APA, or Chicago essay ready for Google Docs or PDF export.
 
 ## 2. Technical Constraints
 - **Zero external dependencies**: Pure HTML5, CSS3, and vanilla JavaScript. No npm packages, bundlers, frameworks, or external CDN fonts/scripts required.
 - **Instant execution**: Must run seamlessly both over a local/static HTTP server and directly via `file://` in Chrome/Chromebooks (classic deferred scripts with clean namespaced modules rather than CORS-restricted `file://` ES modules).
 - **Modular file structure**:
   - `index.html`, `apa.html`, `chicago.html` — Dedicated format entry pages (`data-essay-style="mla" | "apa" | "chicago"`) with header format switcher buttons (**MLA** | **APA** | **Chicago**), accessible modal `<dialog>` elements, progress bar, and main stage container.
-  - `style.css` — Hosford Husky design tokens, responsive Chromebook-first layout, wizard controls, intentional citation builder, authentic MLA/APA/Chicago preview sheets, hanging-indent bibliographies, and dedicated `@media print` rules.
-  - `citations.js` — Style configurations (`MLA 9th`, `APA 7th`, `Chicago 17th N&B`), intentional in-text citation formatter, Chicago footnote builder, smart quote+citation stitcher, and alphabetized Works Cited / References / Bibliography generator (`window.HosfordCitations`).
-  - `export.js` — Multi-style essay stitching, rich HTML/plain-text clipboard export for Google Docs (including hanging-indent bibliographies), and PDF/print bundle builder (`window.HosfordExport`).
+  - `style.css` — Essay Blocks design tokens, responsive Chromebook-first layout, wizard controls, intentional citation builder, authentic MLA/APA/Chicago preview sheets, hanging-indent bibliographies, and dedicated `@media print` rules.
+  - `mode-init.js` — Synchronous zero-FOUC mode initializer (`teacher` vs `student`) allowing a strict `script-src 'self'` Content Security Policy.
+  - `citations.js` — Style configurations (`MLA 9th`, `APA 7th`, `Chicago 17th N&B`), intentional in-text citation formatter, Chicago footnote builder, smart quote+citation stitcher, and alphabetized Works Cited / References / Bibliography generator (`window.EssayBlocksCitations`).
+  - `export.js` — Multi-style essay stitching, rich HTML/plain-text clipboard export for Google Docs (including hanging-indent bibliographies), and PDF/print bundle builder (`window.EssayBlocksExport`).
   - `app.js` — Style-aware state schema with independent `localStorage` drafts per format, dynamic Body Paragraphs & repeatable Evidence Chunks, Intentional Citation tool, auto-unlocked Works Cited / References / Bibliography page, Sentence Stems popout, Video Help, and Review & Rubric self-assessment.
   - `PROJECT_RULES.md` — Architectural guidelines, branding standards, and data conventions.
 
-## 3. Branding & Visual System (Hosford Middle School Huskies)
+## 3. Branding & Visual System (Essay Blocks)
 | Token | Hex | Usage |
 |---|---|---|
-| `--husky-teal` | `#1F7A99` | Primary buttons, active step pills, focus outlines, progress bar fill |
-| `--husky-teal-dark` | `#175E77` | Hover/active states for primary actions |
-| `--husky-cyan` | `#7CC9E8` | Light accents, focus rings, badge highlights, subtle borders |
-| `--husky-navy` | `#061A22` | Top application header, primary high-contrast headings |
+| `--brand-teal` | `#1F7A99` | Primary buttons, active step pills, focus outlines, progress bar fill |
+| `--brand-teal-hover` | `#17617A` | Hover/active states for primary actions |
+| `--brand-cyan` | `#7CC9E8` | Light accents, focus rings, badge highlights, subtle borders |
+| `--brand-navy` | `#061A22` | Top application header, primary high-contrast headings |
 | `--surface-bg` | `#F2F6F8` | Soft light-slate outer canvas to reduce eye strain |
 | `--surface-card` | `#FFFFFF` | High-contrast white writing cards and inputs |
 | `--text-primary` | `#0F222B` | High-contrast body text (WCAG AAA on white) |
@@ -65,8 +66,8 @@
 - **Distraction-Free Student View (`?mode=student` present)**:
   - Zero-FOUC mode detection sets `data-app-mode="student"` in `<head>` before first paint, completely hiding the Teacher Assignment Builder, the `FailedStudent.com` credit footer/links, the format switcher, and all teacher controls.
   - Decodes the assignment title, prompt instructions (pinned in a collapsible banner at the top of the workspace), and enabled sections (dynamically showing/hiding Intro boxes, Body Paragraphs, the dedicated Counterargument & Rebuttal page, Conclusion, and Works Cited/References/Bibliography).
-  - Student drafts persist strictly locally via `localStorage` keyed to format + assignment title (`hosford_essay_student_<style>_<assignment-slug>`) and local `.json` backup export/import (`Save .json` / `Load .json`). Zero backend database, zero logins, and zero student PII ever transmitted externally.
-- Teacher video settings storage key: `hosford_essay_video_settings_v1` in `localStorage` (preserved even when students click **Clear / Start New Essay**).
+  - Student drafts persist strictly locally via `localStorage` keyed to format + assignment title (`essay_blocks_student_<style>_<assignment-slug>`) and local `.json` backup export/import (`Save .json` / `Load .json`). Zero backend database, zero logins, and zero student PII ever transmitted externally.
+- Teacher video settings storage key: `essay_blocks_video_settings_v1` in `localStorage` (preserved even when students click **Clear / Start New Essay**).
 - **Clear / Start New Essay** requires explicit modal confirmation before clearing essay storage and resetting state.
 
 ## 6. Intentional Citation Tool & Auto-Unlocked Works Cited / References / Bibliography Generator

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Hosford Essay Builder — Export, Rubric & Multi-Style Formatting (export.js)
+   Essay Blocks — Export, Rubric & Multi-Style Formatting (export.js)
    Supports MLA (9th ed.), APA (7th ed.), and Chicago (17th ed. N&B).
    Handles paragraph + intentional citation stitching, Works Cited / References /
    Bibliography export, rich/plain clipboard copy for Google Docs, and PDF print.
@@ -8,7 +8,7 @@
 (function (global) {
   'use strict';
 
-  var Citations = global.HosfordCitations;
+  var Citations = global.EssayBlocksCitations;
 
   var MONTHS = [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -45,7 +45,7 @@
     { code: 'HP', label: 'Highly Proficient', score: 4 }
   ];
 
-  var LEVEL_BY_CODE = {};
+  var LEVEL_BY_CODE = Object.create(null);
   for (var l = 0; l < PROFICIENCY_LEVELS.length; l++) {
     LEVEL_BY_CODE[PROFICIENCY_LEVELS[l].code] = PROFICIENCY_LEVELS[l];
   }
@@ -146,9 +146,13 @@
 
   function escapeCssString(str) {
     return String(str || '')
+      .replace(/[\u0000-\u001F\u007F]/g, ' ')
       .replace(/\\/g, '\\\\')
       .replace(/"/g, '\\"')
-      .replace(/\r?\n/g, ' ');
+      .replace(/</g, '\\3C ')
+      .replace(/>/g, '\\3E ')
+      .replace(/\r?\n/g, ' ')
+      .slice(0, 120);
   }
 
   function cleanChunk(text) {
@@ -227,9 +231,11 @@
     var conclusion = state.conclusion || {};
     var sources = Array.isArray(state.sources) ? state.sources : [];
 
-    var sourceById = {};
+    var sourceById = Object.create(null);
     for (var s = 0; s < sources.length; s++) {
-      sourceById[sources[s].id] = sources[s];
+      if (sources[s] && typeof sources[s].id === 'string') {
+        sourceById[sources[s].id] = sources[s];
+      }
     }
 
     var header = {
@@ -237,7 +243,7 @@
       teacherName: cleanChunk(setup.teacherName),
       classPeriod: cleanChunk(setup.classPeriod),
       date: cleanChunk(setup.date),
-      school: cleanChunk(setup.school || 'Hosford Middle School'),
+      school: cleanChunk(setup.school),
       subtitle: cleanChunk(setup.subtitle)
     };
 
@@ -246,7 +252,7 @@
 
     var paragraphs = [];
     var footnotes = [];
-    var seenChicagoSources = {};
+    var seenChicagoSources = Object.create(null);
 
     function stitchTextWithOptionalCitation(rawText, citationObj) {
       var textClean = cleanChunk(rawText);
@@ -949,7 +955,7 @@
     var assessmentSection =
       '<section class="print-self-assessment">' +
         '<header class="print-sa-header">' +
-          '<div class="print-sa-kicker">Hosford Essay Builder \u00B7 ' + escapeHtml(cfg.fullName) + '</div>' +
+          '<div class="print-sa-kicker">Essay Blocks \u00B7 ' + escapeHtml(cfg.fullName) + '</div>' +
           '<h2 class="print-sa-title">Student Self-Assessment Summary</h2>' +
           (metaBits.length > 0
             ? '<div class="print-sa-meta">' + metaBits.join(' &nbsp;|&nbsp; ') + '</div>'
@@ -1058,7 +1064,7 @@
     var originalTitle = document.title;
     var suggestedFilename = essay.title
       ? essay.title
-      : (essay.lastName ? essay.lastName + ' - ' + cfg.shortName + ' Essay' : 'Hosford ' + cfg.shortName + ' Essay');
+      : (essay.lastName ? essay.lastName + ' - ' + cfg.shortName + ' Essay' : 'Essay Blocks - ' + cfg.shortName + ' Essay');
     document.title = suggestedFilename;
 
     var restoreTitle = function () {
@@ -1071,7 +1077,7 @@
     setTimeout(restoreTitle, 1500);
   }
 
-  global.HosfordExport = {
+  global.EssayBlocksExport = {
     CHECKLIST_ITEMS: BASE_CHECKLIST_ITEMS,
     PROFICIENCY_LEVELS: PROFICIENCY_LEVELS,
     RUBRIC_TRAITS: BASE_RUBRIC_TRAITS,

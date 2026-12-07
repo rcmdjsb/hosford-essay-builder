@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Hosford Essay Builder — Citation & Style Engine (citations.js)
+   Essay Blocks — Citation & Style Engine (citations.js)
    Supports MLA (9th ed.), APA (7th ed. Student), and Chicago (17th ed. N&B).
    Handles style configuration, intentional in-text citations, Chicago footnotes,
    and Works Cited / References / Bibliography generation & sorting.
@@ -13,8 +13,8 @@
       id: 'mla',
       shortName: 'MLA',
       fullName: 'MLA Format (9th Edition)',
-      appSubtitle: 'Hosford Middle School Writing Studio \u00B7 MLA',
-      storageKey: 'hosford_essay_builder_v1',
+      appSubtitle: 'Structured Student Writing Studio \u00B7 MLA',
+      storageKey: 'essay_blocks_v1',
       setupShortLabel: 'MLA Setup',
       setupTitle: 'MLA Header & Setup',
       setupDesc:
@@ -44,8 +44,8 @@
       id: 'apa',
       shortName: 'APA',
       fullName: 'APA Format (7th Edition)',
-      appSubtitle: 'Hosford Middle School Writing Studio \u00B7 APA',
-      storageKey: 'hosford_essay_builder_apa_v1',
+      appSubtitle: 'Structured Student Writing Studio \u00B7 APA',
+      storageKey: 'essay_blocks_apa_v1',
       setupShortLabel: 'APA Title Page',
       setupTitle: 'APA Title Page & Setup',
       setupDesc:
@@ -75,8 +75,8 @@
       id: 'chicago',
       shortName: 'Chicago',
       fullName: 'Chicago Style (17th Edition)',
-      appSubtitle: 'Hosford Middle School Writing Studio \u00B7 Chicago',
-      storageKey: 'hosford_essay_builder_chicago_v1',
+      appSubtitle: 'Structured Student Writing Studio \u00B7 Chicago',
+      storageKey: 'essay_blocks_chicago_v1',
       setupShortLabel: 'Chicago Title Page',
       setupTitle: 'Chicago Title Page & Setup',
       setupDesc:
@@ -750,7 +750,7 @@
     return count;
   }
 
-  global.HosfordCitations = {
+  global.EssayBlocksCitations = {
     STYLE_CONFIGS: STYLE_CONFIGS,
     getStyleConfig: getStyleConfig,
     getSourceLabel: getSourceLabel,

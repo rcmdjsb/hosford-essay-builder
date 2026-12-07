@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Hosford Essay Builder — Application Controller (app.js)
+   Essay Blocks — Application Controller (app.js)
    Manages wizard state, localStorage auto-save, dynamic body paragraphs,
    repeatable evidence chunks, confirmation modal, and live MLA rendering.
    ========================================================================== */
@@ -7,8 +7,8 @@
 (function () {
   'use strict';
 
-  var Citations = window.HosfordCitations;
-  var Export = window.HosfordExport;
+  var Citations = window.EssayBlocksCitations;
+  var Export = window.EssayBlocksExport;
   var ACTIVE_STYLE = (document.body && document.body.getAttribute('data-essay-style')) || 'mla';
   var STYLE_CFG = Citations.getStyleConfig(ACTIVE_STYLE);
 
@@ -38,10 +38,29 @@
     };
   }
 
+  var MAX_URL_DATA_CHARS = 16000;
+  var MAX_JSON_IMPORT_BYTES = 2 * 1024 * 1024; // 2 MB
+  var MAX_BODY_PARAGRAPHS = 30;
+  var MAX_CHUNKS_PER_BODY = 20;
+  var MAX_SOURCES = 100;
+
+  function sanitizeSafeId(rawId, fallbackPrefix) {
+    if (typeof rawId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(rawId)) {
+      if (rawId !== '__proto__' && rawId !== 'constructor' && rawId !== 'prototype') {
+        return rawId;
+      }
+    }
+    return makeId(fallbackPrefix);
+  }
+
   function encodeAssignmentData(payload) {
     var json = JSON.stringify(payload);
-    var utf8 = unescape(encodeURIComponent(json));
-    return window.btoa(utf8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    var bytes = new TextEncoder().encode(json);
+    var binary = '';
+    for (var i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return window.btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
 
   function decodeAssignmentData(rawParam) {
@@ -50,7 +69,9 @@
       instructions: '',
       sections: createDefaultSectionsMap()
     };
-    if (!rawParam) return fallback;
+    if (!rawParam || typeof rawParam !== 'string' || rawParam.length > MAX_URL_DATA_CHARS) {
+      return fallback;
+    }
 
     var parsed = null;
     try {
@@ -59,7 +80,12 @@
       } else {
         var b64 = rawParam.replace(/-/g, '+').replace(/_/g, '/');
         while (b64.length % 4) b64 += '=';
-        var decodedStr = decodeURIComponent(escape(window.atob(b64)));
+        var binary = window.atob(b64);
+        var bytes = new Uint8Array(binary.length);
+        for (var idx = 0; idx < binary.length; idx++) {
+          bytes[idx] = binary.charCodeAt(idx);
+        }
+        var decodedStr = new TextDecoder().decode(bytes);
         parsed = JSON.parse(decodedStr);
       }
     } catch (err) {
@@ -70,9 +96,11 @@
 
     var sections = {};
     if (Array.isArray(parsed.s)) {
-      var enabledLookup = {};
+      var enabledLookup = Object.create(null);
       for (var i = 0; i < parsed.s.length; i++) {
-        enabledLookup[parsed.s[i]] = true;
+        if (typeof parsed.s[i] === 'string') {
+          enabledLookup[parsed.s[i]] = true;
+        }
       }
       for (var j = 0; j < ALL_SECTION_KEYS.length; j++) {
         var k = ALL_SECTION_KEYS[j];
@@ -88,8 +116,8 @@
     }
 
     return {
-      title: typeof parsed.t === 'string' ? parsed.t.trim() : (typeof parsed.title === 'string' ? parsed.title.trim() : ''),
-      instructions: typeof parsed.i === 'string' ? parsed.i.trim() : (typeof parsed.instructions === 'string' ? parsed.instructions.trim() : ''),
+      title: (typeof parsed.t === 'string' ? parsed.t.trim() : (typeof parsed.title === 'string' ? parsed.title.trim() : '')).slice(0, 200),
+      instructions: (typeof parsed.i === 'string' ? parsed.i.trim() : (typeof parsed.instructions === 'string' ? parsed.instructions.trim() : '')).slice(0, 4000),
       sections: sections
     };
   }
@@ -133,9 +161,9 @@
   var ENABLED_SECTIONS = ASSIGNMENT.sections;
 
   var STORAGE_KEY = IS_STUDENT_MODE
-    ? 'hosford_essay_student_' + ACTIVE_STYLE + '_' + slugifyAssignmentKey(ASSIGNMENT.title)
+    ? 'essay_blocks_student_' + ACTIVE_STYLE + '_' + slugifyAssignmentKey(ASSIGNMENT.title)
     : STYLE_CFG.storageKey;
-  var VIDEO_SETTINGS_KEY = 'hosford_essay_video_settings_v1';
+  var VIDEO_SETTINGS_KEY = 'essay_blocks_video_settings_v1';
   var SCHEMA_VERSION = 2;
 
   function getInitialBodyCount() {
@@ -407,7 +435,7 @@
         classPeriod: '',
         date: '',
         title: '',
-        school: 'Hosford Middle School',
+        school: '',
         subtitle: ''
       },
       intro: {
@@ -446,7 +474,7 @@
       base.setup.classPeriod = typeof raw.setup.classPeriod === 'string' ? raw.setup.classPeriod : '';
       base.setup.date = typeof raw.setup.date === 'string' ? raw.setup.date : '';
       base.setup.title = typeof raw.setup.title === 'string' ? raw.setup.title : '';
-      base.setup.school = typeof raw.setup.school === 'string' ? raw.setup.school : 'Hosford Middle School';
+      base.setup.school = typeof raw.setup.school === 'string' ? raw.setup.school : '';
       base.setup.subtitle = typeof raw.setup.subtitle === 'string' ? raw.setup.subtitle : '';
     }
 
@@ -458,13 +486,14 @@
 
     if (Array.isArray(raw.sources)) {
       base.sources = raw.sources
+        .slice(0, MAX_SOURCES)
         .filter(function (s) {
           return s && typeof s === 'object';
         })
         .map(function (s) {
           var validType = s.sourceType === 'article' || s.sourceType === 'video' ? s.sourceType : 'book';
           return {
-            id: s.id ? String(s.id) : makeId('src'),
+            id: sanitizeSafeId(s.id, 'src'),
             sourceType: validType,
             authorFirst: typeof s.authorFirst === 'string' ? s.authorFirst : '',
             authorLast: typeof s.authorLast === 'string' ? s.authorLast : '',
@@ -480,13 +509,13 @@
 
     var oldBodyCount = 0;
     if (Array.isArray(raw.bodyParagraphs) && raw.bodyParagraphs.length > 0) {
-      base.bodyParagraphs = raw.bodyParagraphs.map(function (bp) {
+      base.bodyParagraphs = raw.bodyParagraphs.slice(0, MAX_BODY_PARAGRAPHS).map(function (bp) {
         var chunks = [];
         if (bp && Array.isArray(bp.evidenceChunks) && bp.evidenceChunks.length > 0) {
-          chunks = bp.evidenceChunks.map(function (ch) {
+          chunks = bp.evidenceChunks.slice(0, MAX_CHUNKS_PER_BODY).map(function (ch) {
             var cit = (ch && ch.citation && typeof ch.citation === 'object') ? ch.citation : {};
             return {
-              id: (ch && ch.id) ? String(ch.id) : makeId('ev'),
+              id: sanitizeSafeId(ch && ch.id, 'ev'),
               quote: (ch && typeof ch.quote === 'string') ? ch.quote : '',
               citation: {
                 sourceId: typeof cit.sourceId === 'string' ? cit.sourceId : '',
@@ -502,7 +531,7 @@
         }
 
         return {
-          id: (bp && bp.id) ? String(bp.id) : makeId('bp'),
+          id: sanitizeSafeId(bp && bp.id, 'bp'),
           topicSentence: (bp && typeof bp.topicSentence === 'string') ? bp.topicSentence : '',
           evidenceChunks: chunks,
           concludingSentence: (bp && typeof bp.concludingSentence === 'string') ? bp.concludingSentence : ''
@@ -751,7 +780,7 @@
     if (typeof elVideoDialog.showModal === 'function') {
       elVideoDialog.showModal();
     } else if (videoId) {
-      window.open('https://www.youtube.com/watch?v=' + videoId, '_blank', 'noopener');
+      window.open('https://www.youtube.com/watch?v=' + videoId, '_blank', 'noopener,noreferrer');
     }
   }
 
@@ -1384,7 +1413,7 @@
     openConfirmModal({
       title: 'Clear & Start a New Essay?',
       message:
-        'This will permanently erase everything you have written on every page and reset Hosford Essay Builder to a blank essay. Make sure you have copied or saved your work first.',
+        'This will permanently erase everything you have written on every page and reset Essay Blocks to a blank essay. Make sure you have copied or saved your work first.',
       confirmText: 'Yes, Clear Everything',
       onConfirm: function () {
         try {
@@ -1690,7 +1719,7 @@
         '<div class="field-group">' +
           '<label class="field-label" for="setup-school">School / Affiliation</label>' +
           '<input type="text" id="setup-school" class="input-text" ' +
-            'placeholder="e.g., Hosford Middle School" value="' + Export.escapeHtml(s.school) + '">' +
+            'placeholder="e.g., Oakridge Middle School" value="' + Export.escapeHtml(s.school) + '">' +
         '</div>';
       calloutHtml =
         '<div class="info-callout">' +
@@ -2657,7 +2686,7 @@
             '<p class="title-page-line apa-title-bold">' + fieldOrPlaceholder(essay.title, 'Essay Title') + '</p>' +
             '<p class="title-page-spacer">&nbsp;</p>' +
             '<p class="title-page-line">' + fieldOrPlaceholder(essay.header.studentName, 'Student Name') + '</p>' +
-            '<p class="title-page-line">' + fieldOrPlaceholder(essay.header.school, 'Hosford Middle School') + '</p>' +
+            '<p class="title-page-line">' + fieldOrPlaceholder(essay.header.school, 'School / Affiliation') + '</p>' +
             '<p class="title-page-line">' + fieldOrPlaceholder(essay.header.classPeriod, 'Course / Period') + '</p>' +
             '<p class="title-page-line">' + fieldOrPlaceholder(essay.header.teacherName, 'Instructor Name') + '</p>' +
             '<p class="title-page-line">' + fieldOrPlaceholder(essay.header.date, 'Due Date') + '</p>' +
@@ -3128,7 +3157,7 @@
     if (btnExportJson) {
       btnExportJson.addEventListener('click', function () {
         var backupPayload = {
-          app: 'Hosford Essay Builder',
+          app: 'Essay Blocks',
           format: ACTIVE_STYLE,
           assignmentTitle: ASSIGNMENT.title || '',
           exportedAt: new Date().toISOString(),
@@ -3162,6 +3191,10 @@
       fileInput.addEventListener('change', function () {
         var file = fileInput.files && fileInput.files[0];
         if (!file) return;
+        if (file.size > MAX_JSON_IMPORT_BYTES) {
+          showToast('That file is too large (max 2 MB). Please select an essay .json backup.');
+          return;
+        }
 
         var reader = new FileReader();
         reader.onload = function () {
@@ -3169,7 +3202,7 @@
             var parsed = JSON.parse(String(reader.result || ''));
             var rawEssay = (parsed && parsed.essay && typeof parsed.essay === 'object') ? parsed.essay : parsed;
             if (!rawEssay || typeof rawEssay !== 'object' || (!rawEssay.setup && !rawEssay.intro && !rawEssay.bodyParagraphs)) {
-              showToast('That file does not look like a Hosford Essay Builder .json backup.');
+              showToast('That file does not look like an Essay Blocks .json backup.');
               return;
             }
 

@@ -1,17 +1,16 @@
 /* ==========================================================================
-   Hosford Essay Builder — Design System & Styles
-   Palette: Hosford Middle School Huskies
-   Primary Teal: #1F7A99 | Light Cyan: #7CC9E8 | Deep Navy: #061A22
+   Essay Blocks — Design System & Styles
+   Palette: Primary Teal #1F7A99 | Light Cyan #7CC9E8 | Deep Navy #061A22
    ========================================================================== */
 
 :root {
-  --husky-teal: #1F7A99;
-  --husky-teal-hover: #17617A;
-  --husky-teal-soft: #EBF5F9;
-  --husky-cyan: #7CC9E8;
-  --husky-cyan-soft: #EDF8FC;
-  --husky-navy: #061A22;
-  --husky-navy-soft: #0E2B37;
+  --brand-teal: #1F7A99;
+  --brand-teal-hover: #17617A;
+  --brand-teal-soft: #EBF5F9;
+  --brand-cyan: #7CC9E8;
+  --brand-cyan-soft: #EDF8FC;
+  --brand-navy: #061A22;
+  --brand-navy-soft: #0E2B37;
 
   --surface-canvas: #F2F6F8;
   --surface-card: #FFFFFF;
@@ -74,7 +73,7 @@ body {
   position: absolute;
   left: -9999px;
   top: 0;
-  background: var(--husky-navy);
+  background: var(--brand-navy);
   color: #FFFFFF;
   padding: 0.75rem 1.25rem;
   z-index: 1000;
@@ -86,7 +85,7 @@ body {
   left: 0.75rem;
   top: 0.75rem;
   border-radius: var(--radius-sm);
-  outline: 2px solid var(--husky-cyan);
+  outline: 2px solid var(--brand-cyan);
 }
 
 /* Zero-FOUC Mode Isolation (Teacher Home Page vs. Student View) */
@@ -113,11 +112,11 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .teacher-hero {
-  background: linear-gradient(135deg, var(--husky-navy) 0%, #0D3545 100%);
+  background: linear-gradient(135deg, var(--brand-navy) 0%, #0D3545 100%);
   color: #FFFFFF;
   border-radius: var(--radius-lg);
   padding: 1.75rem 2rem;
-  border-bottom: 4px solid var(--husky-cyan);
+  border-bottom: 4px solid var(--brand-cyan);
   box-shadow: var(--shadow-card);
   display: flex;
   align-items: center;
@@ -132,7 +131,7 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .teacher-hero .page-kicker {
-  color: var(--husky-cyan);
+  color: var(--brand-cyan);
 }
 
 .teacher-hero-title {
@@ -182,13 +181,13 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .section-toggle-card:hover {
-  border-color: var(--husky-teal);
+  border-color: var(--brand-teal);
   background: #FFFFFF;
 }
 
 .section-toggle-card:has(input:checked) {
-  background: var(--husky-teal-soft);
-  border-color: var(--husky-teal);
+  background: var(--brand-teal-soft);
+  border-color: var(--brand-teal);
 }
 
 .section-toggle-card input[type="checkbox"] {
@@ -198,14 +197,14 @@ html:not([data-app-mode="student"]) .student-only {
   width: 18px;
   height: 18px;
   margin: 0;
-  accent-color: var(--husky-teal);
+  accent-color: var(--brand-teal);
   cursor: pointer;
 }
 
 .section-toggle-title {
   font-size: 0.92rem;
   font-weight: 700;
-  color: var(--husky-navy);
+  color: var(--brand-navy);
   line-height: 1.25;
 }
 
@@ -224,8 +223,8 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .generated-link-box {
-  background: var(--husky-cyan-soft);
-  border: 1.5px solid var(--husky-teal);
+  background: var(--brand-cyan-soft);
+  border: 1.5px solid var(--brand-teal);
   border-radius: var(--radius-md);
   padding: 1rem 1.1rem;
   display: flex;
@@ -258,9 +257,9 @@ html:not([data-app-mode="student"]) .student-only {
 
 /* Prominent Creator Credit Footer (Teacher Home Page Only) */
 .creator-footer {
-  background: var(--husky-navy);
+  background: var(--brand-navy);
   color: #D7ECF5;
-  border-top: 3px solid var(--husky-teal);
+  border-top: 3px solid var(--brand-teal);
   margin-top: auto;
 }
 
@@ -282,7 +281,7 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .creator-credit-link {
-  color: var(--husky-cyan);
+  color: var(--brand-cyan);
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -308,7 +307,7 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .assignment-banner {
-  background: var(--husky-cyan-soft);
+  background: var(--brand-cyan-soft);
   border-bottom: 1.5px solid #B7DFEE;
 }
 
@@ -338,7 +337,7 @@ html:not([data-app-mode="student"]) .student-only {
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  background: var(--husky-teal);
+  background: var(--brand-teal);
   color: #FFFFFF;
   padding: 0.18rem 0.58rem;
   border-radius: var(--radius-pill);
@@ -348,7 +347,7 @@ html:not([data-app-mode="student"]) .student-only {
   margin: 0;
   font-size: 1.05rem;
   font-weight: 700;
-  color: var(--husky-navy);
+  color: var(--brand-navy);
 }
 
 .assignment-banner-instructions {
@@ -377,9 +376,9 @@ html:not([data-app-mode="student"]) .student-only {
    Top Header (Deep Navy)
    ========================================================================== */
 .app-header {
-  background-color: var(--husky-navy);
+  background-color: var(--brand-navy);
   color: #FFFFFF;
-  border-bottom: 3px solid var(--husky-teal);
+  border-bottom: 3px solid var(--brand-teal);
   position: sticky;
   top: 0;
   z-index: 50;
@@ -421,7 +420,7 @@ html:not([data-app-mode="student"]) .student-only {
 .app-subtitle {
   margin: 0.1rem 0 0;
   font-size: 0.78rem;
-  color: var(--husky-cyan);
+  color: var(--brand-cyan);
   font-weight: 500;
   letter-spacing: 0.02em;
 }
@@ -463,7 +462,7 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .style-switch-btn.is-active {
-  background: var(--husky-teal);
+  background: var(--brand-teal);
   color: #FFFFFF;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
 }
@@ -491,7 +490,7 @@ html:not([data-app-mode="student"]) .student-only {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background-color: var(--husky-cyan);
+  background-color: var(--brand-cyan);
   transition: background-color 0.2s ease, transform 0.2s ease;
 }
 
@@ -525,14 +524,14 @@ html:not([data-app-mode="student"]) .student-only {
 
 .progress-step-label {
   font-weight: 700;
-  color: var(--husky-navy);
+  color: var(--brand-navy);
 }
 
 .word-count-badge {
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--husky-teal);
-  background: var(--husky-teal-soft);
+  color: var(--brand-teal);
+  background: var(--brand-teal-soft);
   padding: 0.2rem 0.65rem;
   border-radius: var(--radius-pill);
 }
@@ -549,7 +548,7 @@ html:not([data-app-mode="student"]) .student-only {
 .progress-fill {
   height: 100%;
   width: 20%;
-  background: linear-gradient(90deg, var(--husky-teal), var(--husky-cyan));
+  background: linear-gradient(90deg, var(--brand-teal), var(--brand-cyan));
   border-radius: var(--radius-pill);
   transition: width 0.28s ease;
 }
@@ -579,27 +578,27 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .step-pill:hover {
-  border-color: var(--husky-teal);
-  color: var(--husky-navy);
-  background: var(--husky-teal-soft);
+  border-color: var(--brand-teal);
+  color: var(--brand-navy);
+  background: var(--brand-teal-soft);
 }
 
 .step-pill:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
-  border-color: var(--husky-teal);
+  border-color: var(--brand-teal);
 }
 
 .step-pill.is-active {
-  background: var(--husky-teal);
-  border-color: var(--husky-teal);
+  background: var(--brand-teal);
+  border-color: var(--brand-teal);
   color: #FFFFFF;
 }
 
 .step-pill.is-completed:not(.is-active) {
   background: #FFFFFF;
-  border-color: var(--husky-cyan);
-  color: var(--husky-navy);
+  border-color: var(--brand-cyan);
+  color: var(--brand-navy);
 }
 
 .step-check {
@@ -611,8 +610,8 @@ html:not([data-app-mode="student"]) .student-only {
   border-radius: 50%;
   font-size: 0.68rem;
   font-weight: 700;
-  background: var(--husky-teal-soft);
-  color: var(--husky-teal);
+  background: var(--brand-teal-soft);
+  color: var(--brand-teal);
 }
 
 .step-pill.is-active .step-check {
@@ -676,7 +675,7 @@ html:not([data-app-mode="student"]) .student-only {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--husky-teal);
+  color: var(--brand-teal);
   margin-bottom: 0.25rem;
 }
 
@@ -684,7 +683,7 @@ html:not([data-app-mode="student"]) .student-only {
   margin: 0;
   font-size: 1.5rem;
   font-weight: 700;
-  color: var(--husky-navy);
+  color: var(--brand-navy);
   line-height: 1.25;
 }
 
@@ -727,7 +726,7 @@ html:not([data-app-mode="student"]) .student-only {
 .field-label {
   font-size: 0.98rem;
   font-weight: 700;
-  color: var(--husky-navy);
+  color: var(--brand-navy);
 }
 
 .field-sublabel {
@@ -764,13 +763,13 @@ html:not([data-app-mode="student"]) .student-only {
 
 .input-text:hover,
 .input-textarea:hover {
-  border-color: var(--husky-teal);
+  border-color: var(--brand-teal);
 }
 
 .input-text:focus,
 .input-textarea:focus {
   outline: none;
-  border-color: var(--husky-teal);
+  border-color: var(--brand-teal);
   box-shadow: var(--focus-ring);
 }
 
@@ -795,9 +794,9 @@ html:not([data-app-mode="student"]) .student-only {
 
 /* MLA Setup Tip Box */
 .info-callout {
-  background: var(--husky-cyan-soft);
+  background: var(--brand-cyan-soft);
   border: 1px solid #C2E5F4;
-  border-left: 4px solid var(--husky-teal);
+  border-left: 4px solid var(--brand-teal);
   border-radius: var(--radius-md);
   padding: 0.9rem 1.05rem;
   font-size: 0.9rem;
@@ -805,14 +804,14 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .info-callout strong {
-  color: var(--husky-navy);
+  color: var(--brand-navy);
 }
 
 /* Original Claim Reference Card (Conclusion Page) */
 .claim-reference-box {
-  background: var(--husky-cyan-soft);
+  background: var(--brand-cyan-soft);
   border: 1px solid #BDE3F3;
-  border-left: 4px solid var(--husky-teal);
+  border-left: 4px solid var(--brand-teal);
   border-radius: var(--radius-md);
   padding: 1rem 1.15rem;
   margin-bottom: 0.25rem;
@@ -823,7 +822,7 @@ html:not([data-app-mode="student"]) .student-only {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--husky-teal);
+  color: var(--brand-teal);
   margin-bottom: 0.35rem;
 }
 
@@ -831,7 +830,7 @@ html:not([data-app-mode="student"]) .student-only {
   margin: 0;
   font-size: 0.98rem;
   line-height: 1.55;
-  color: var(--husky-navy);
+  color: var(--brand-navy);
   font-weight: 500;
 }
 
@@ -859,7 +858,7 @@ html:not([data-app-mode="student"]) .student-only {
 .evidence-chunk-card {
   background: var(--surface-subtle);
   border: 1px solid var(--border-light);
-  border-left: 4px solid var(--husky-teal);
+  border-left: 4px solid var(--brand-teal);
   border-radius: var(--radius-md);
   padding: 1.15rem 1.2rem 1.2rem;
   display: flex;
@@ -882,7 +881,7 @@ html:not([data-app-mode="student"]) .student-only {
   gap: 0.45rem;
   font-size: 0.85rem;
   font-weight: 700;
-  color: var(--husky-navy);
+  color: var(--brand-navy);
 }
 
 .evidence-chunk-num {
@@ -892,7 +891,7 @@ html:not([data-app-mode="student"]) .student-only {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: var(--husky-teal);
+  background: var(--brand-teal);
   color: #FFFFFF;
   font-size: 0.76rem;
   font-weight: 700;
@@ -935,51 +934,51 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .btn-primary {
-  background-color: var(--husky-teal);
+  background-color: var(--brand-teal);
   color: #FFFFFF;
-  border-color: var(--husky-teal);
+  border-color: var(--brand-teal);
 }
 
 .btn-primary:hover {
-  background-color: var(--husky-teal-hover);
-  border-color: var(--husky-teal-hover);
+  background-color: var(--brand-teal-hover);
+  border-color: var(--brand-teal-hover);
 }
 
 .btn-secondary {
   background-color: #FFFFFF;
-  color: var(--husky-navy);
+  color: var(--brand-navy);
   border-color: var(--border-strong);
 }
 
 .btn-secondary:hover {
   background-color: var(--surface-subtle);
-  border-color: var(--husky-teal);
-  color: var(--husky-teal);
+  border-color: var(--brand-teal);
+  color: var(--brand-teal);
 }
 
 .btn-outline-teal {
-  background-color: var(--husky-teal-soft);
-  color: var(--husky-teal);
-  border-color: var(--husky-cyan);
+  background-color: var(--brand-teal-soft);
+  color: var(--brand-teal);
+  border-color: var(--brand-cyan);
 }
 
 .btn-outline-teal:hover {
   background-color: #DCEFF7;
-  border-color: var(--husky-teal);
-  color: var(--husky-navy);
+  border-color: var(--brand-teal);
+  color: var(--brand-navy);
 }
 
 .btn-dashed {
   background-color: #FFFFFF;
-  color: var(--husky-teal);
-  border: 1.5px dashed var(--husky-teal);
+  color: var(--brand-teal);
+  border: 1.5px dashed var(--brand-teal);
   width: 100%;
   padding: 0.72rem 1rem;
 }
 
 .btn-dashed:hover {
-  background-color: var(--husky-teal-soft);
-  color: var(--husky-navy);
+  background-color: var(--brand-teal-soft);
+  color: var(--brand-navy);
 }
 
 .btn-clear-header {
@@ -1006,7 +1005,7 @@ html:not([data-app-mode="student"]) .student-only {
 
 .btn-header-subtle:hover {
   background-color: rgba(124, 201, 232, 0.24);
-  border-color: var(--husky-cyan);
+  border-color: var(--brand-cyan);
   color: #FFFFFF;
 }
 
@@ -1018,17 +1017,17 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .btn-video-help {
-  background-color: var(--husky-cyan-soft);
-  color: var(--husky-navy);
-  border: 1.5px solid var(--husky-cyan);
+  background-color: var(--brand-cyan-soft);
+  color: var(--brand-navy);
+  border: 1.5px solid var(--brand-cyan);
   font-size: 0.86rem;
   padding: 0.48rem 0.9rem;
 }
 
 .btn-video-help:hover {
   background-color: #D7EFF9;
-  border-color: var(--husky-teal);
-  color: var(--husky-navy);
+  border-color: var(--brand-teal);
+  color: var(--brand-navy);
 }
 
 .video-play-icon {
@@ -1038,7 +1037,7 @@ html:not([data-app-mode="student"]) .student-only {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--husky-teal);
+  background: var(--brand-teal);
   color: #FFFFFF;
   flex-shrink: 0;
 }
@@ -1076,7 +1075,7 @@ html:not([data-app-mode="student"]) .student-only {
   background: none;
   border: none;
   padding: 0;
-  color: var(--husky-teal);
+  color: var(--brand-teal);
   font-family: var(--font-ui);
   font-size: inherit;
   font-weight: 700;
@@ -1085,7 +1084,7 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .btn-link-inline:hover {
-  color: var(--husky-navy);
+  color: var(--brand-navy);
 }
 
 /* ==========================================================================
@@ -1139,7 +1138,7 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .empty-essay-banner {
-  background: var(--husky-cyan-soft);
+  background: var(--brand-cyan-soft);
   border: 1px solid #BDE3F3;
   border-radius: var(--radius-md);
   padding: 1.25rem;
@@ -1225,9 +1224,9 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .assessment-status-banner {
-  background: var(--husky-cyan-soft);
+  background: var(--brand-cyan-soft);
   border: 1px solid #C2E5F4;
-  border-left: 4px solid var(--husky-teal);
+  border-left: 4px solid var(--brand-teal);
   border-radius: var(--radius-md);
   padding: 0.78rem 1rem;
   margin-bottom: 0.9rem;
@@ -1262,7 +1261,7 @@ html:not([data-app-mode="student"]) .student-only {
   margin: 0;
   font-size: 1.14rem;
   font-weight: 700;
-  color: var(--husky-navy);
+  color: var(--brand-navy);
 }
 
 .review-section-sub {
@@ -1292,13 +1291,13 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .checklist-card:hover {
-  border-color: var(--husky-teal);
+  border-color: var(--brand-teal);
   background: #FFFFFF;
 }
 
 .checklist-card.is-checked {
-  background: var(--husky-teal-soft);
-  border-color: var(--husky-teal);
+  background: var(--brand-teal-soft);
+  border-color: var(--brand-teal);
 }
 
 .checklist-checkbox {
@@ -1311,7 +1310,7 @@ html:not([data-app-mode="student"]) .student-only {
 
 .checklist-checkbox:focus-visible + .checklist-custom-box {
   box-shadow: var(--focus-ring);
-  border-color: var(--husky-teal);
+  border-color: var(--brand-teal);
 }
 
 .checklist-custom-box {
@@ -1332,8 +1331,8 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .checklist-card.is-checked .checklist-custom-box {
-  background: var(--husky-teal);
-  border-color: var(--husky-teal);
+  background: var(--brand-teal);
+  border-color: var(--brand-teal);
 }
 
 .checklist-text {
@@ -1344,7 +1343,7 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .checklist-card.is-checked .checklist-text {
-  color: var(--husky-navy);
+  color: var(--brand-navy);
   font-weight: 600;
 }
 
@@ -1366,12 +1365,12 @@ html:not([data-app-mode="student"]) .student-only {
 
 .rubric-corner-header,
 .rubric-col-header {
-  background: var(--husky-navy);
+  background: var(--brand-navy);
   color: #FFFFFF;
   text-align: left;
   padding: 0.8rem 0.75rem;
   vertical-align: top;
-  border-bottom: 3px solid var(--husky-teal);
+  border-bottom: 3px solid var(--brand-teal);
 }
 
 .rubric-corner-header {
@@ -1421,7 +1420,7 @@ html:not([data-app-mode="student"]) .student-only {
   display: block;
   font-size: 0.92rem;
   font-weight: 700;
-  color: var(--husky-navy);
+  color: var(--brand-navy);
   line-height: 1.3;
   margin-bottom: 0.35rem;
 }
@@ -1430,7 +1429,7 @@ html:not([data-app-mode="student"]) .student-only {
   display: inline-block;
   font-size: 0.76rem;
   font-weight: 600;
-  color: var(--husky-teal);
+  color: var(--brand-teal);
 }
 
 .rubric-td {
@@ -1463,14 +1462,14 @@ html:not([data-app-mode="student"]) .student-only {
 
 .rubric-cell-btn:hover {
   background: var(--surface-subtle);
-  border-color: var(--husky-cyan);
+  border-color: var(--brand-cyan);
   color: var(--text-primary);
 }
 
 .rubric-cell-btn:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
-  border-color: var(--husky-teal);
+  border-color: var(--brand-teal);
 }
 
 .rubric-cell-top {
@@ -1497,7 +1496,7 @@ html:not([data-app-mode="student"]) .student-only {
 
 .rubric-cell-btn:hover .rubric-cell-selected-tag {
   opacity: 1;
-  color: var(--husky-teal);
+  color: var(--brand-teal);
 }
 
 .rubric-cell-desc {
@@ -1509,7 +1508,7 @@ html:not([data-app-mode="student"]) .student-only {
 /* Highlighted Rubric Cell States */
 .rubric-cell-btn.is-selected {
   border-width: 2px;
-  color: var(--husky-navy);
+  color: var(--brand-navy);
   box-shadow: 0 2px 8px rgba(31, 122, 153, 0.14);
 }
 
@@ -1539,12 +1538,12 @@ html:not([data-app-mode="student"]) .student-only {
 
 .rubric-cell-btn.is-selected-PR {
   background: #E8F6FB;
-  border-color: var(--husky-teal);
+  border-color: var(--brand-teal);
 }
 
 .rubric-cell-btn.is-selected-PR .rubric-cell-code,
 .rubric-cell-btn.is-selected-PR .rubric-cell-selected-tag {
-  color: var(--husky-teal-hover);
+  color: var(--brand-teal-hover);
 }
 
 .rubric-cell-btn.is-selected-HP {
@@ -1603,7 +1602,7 @@ html:not([data-app-mode="student"]) .student-only {
 .self-eval-summary {
   background: var(--surface-subtle);
   border: 1.5px solid var(--border-light);
-  border-top: 4px solid var(--husky-teal);
+  border-top: 4px solid var(--brand-teal);
   border-radius: var(--radius-md);
   padding: 1.25rem 1.35rem;
 }
@@ -1646,7 +1645,7 @@ html:not([data-app-mode="student"]) .student-only {
 
 .summary-stat-value {
   font-size: 1.08rem;
-  color: var(--husky-navy);
+  color: var(--brand-navy);
 }
 
 .summary-stat-overall {
@@ -1680,7 +1679,7 @@ html:not([data-app-mode="student"]) .student-only {
 .summary-trait-name {
   font-size: 0.88rem;
   font-weight: 600;
-  color: var(--husky-navy);
+  color: var(--brand-navy);
 }
 
 /* Hidden Print Bundle on Screen */
@@ -1729,7 +1728,7 @@ html:not([data-app-mode="student"]) .student-only {
 .confirm-title {
   margin: 0 0 0.5rem;
   font-size: 1.2rem;
-  color: var(--husky-navy);
+  color: var(--brand-navy);
 }
 
 .confirm-message {
@@ -1775,10 +1774,10 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .video-dialog-header {
-  background: var(--husky-navy);
+  background: var(--brand-navy);
   color: #FFFFFF;
   padding: 1rem 1.35rem;
-  border-bottom: 3px solid var(--husky-teal);
+  border-bottom: 3px solid var(--brand-teal);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1791,7 +1790,7 @@ html:not([data-app-mode="student"]) .student-only {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--husky-cyan);
+  color: var(--brand-cyan);
   margin-bottom: 0.15rem;
 }
 
@@ -1823,7 +1822,7 @@ html:not([data-app-mode="student"]) .student-only {
 
 .video-close-btn:hover {
   background: rgba(124, 201, 232, 0.24);
-  border-color: var(--husky-cyan);
+  border-color: var(--brand-cyan);
 }
 
 .video-close-btn:focus-visible {
@@ -1923,8 +1922,8 @@ html:not([data-app-mode="student"]) .student-only {
   font-family: var(--font-ui);
   font-size: 0.78rem;
   font-weight: 700;
-  color: var(--husky-teal);
-  background: var(--husky-teal-soft);
+  color: var(--brand-teal);
+  background: var(--brand-teal-soft);
   border: 1px solid #B7DFEE;
   border-radius: var(--radius-pill);
   padding: 0.24rem 0.68rem;
@@ -1935,14 +1934,14 @@ html:not([data-app-mode="student"]) .student-only {
 
 .btn-stems-trigger:hover {
   background: #D9EFF8;
-  border-color: var(--husky-teal);
-  color: var(--husky-navy);
+  border-color: var(--brand-teal);
+  color: var(--brand-navy);
 }
 
 .btn-stems-trigger:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
-  border-color: var(--husky-teal);
+  border-color: var(--brand-teal);
 }
 
 .stems-popout {
@@ -1952,7 +1951,7 @@ html:not([data-app-mode="student"]) .student-only {
   width: min(440px, 100vw);
   max-width: 100vw;
   border: none;
-  border-left: 3px solid var(--husky-teal);
+  border-left: 3px solid var(--brand-teal);
   border-radius: 14px 0 0 14px;
   padding: 0;
   background: #FFFFFF;
@@ -1992,9 +1991,9 @@ html:not([data-app-mode="student"]) .student-only {
 .stems-popout-tip {
   margin: 0 0 0.95rem;
   padding: 0.7rem 0.85rem;
-  background: var(--husky-cyan-soft);
+  background: var(--brand-cyan-soft);
   border: 1px solid #C2E5F4;
-  border-left: 3px solid var(--husky-teal);
+  border-left: 3px solid var(--brand-teal);
   border-radius: var(--radius-sm);
   font-size: 0.86rem;
   color: var(--text-secondary);
@@ -2026,8 +2025,8 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .stem-item-btn:hover {
-  border-color: var(--husky-teal);
-  background: var(--husky-teal-soft);
+  border-color: var(--brand-teal);
+  background: var(--brand-teal-soft);
   box-shadow: 0 2px 8px rgba(31, 122, 153, 0.12);
 }
 
@@ -2038,30 +2037,30 @@ html:not([data-app-mode="student"]) .student-only {
 .stem-item-btn:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
-  border-color: var(--husky-teal);
+  border-color: var(--brand-teal);
 }
 
 .stem-item-text {
   font-size: 0.92rem;
   line-height: 1.45;
   font-weight: 500;
-  color: var(--husky-navy);
+  color: var(--brand-navy);
 }
 
 .stem-insert-pill {
   flex-shrink: 0;
   font-size: 0.75rem;
   font-weight: 700;
-  color: var(--husky-teal);
-  background: var(--husky-teal-soft);
+  color: var(--brand-teal);
+  background: var(--brand-teal-soft);
   border: 1px solid #B7DFEE;
   padding: 0.22rem 0.58rem;
   border-radius: var(--radius-pill);
 }
 
 .stem-item-btn:hover .stem-insert-pill {
-  background: var(--husky-teal);
-  border-color: var(--husky-teal);
+  background: var(--brand-teal);
+  border-color: var(--brand-teal);
   color: #FFFFFF;
 }
 
@@ -2096,8 +2095,8 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .citation-chunk-bar.has-citation {
-  background: var(--husky-cyan-soft);
-  border-color: var(--husky-teal);
+  background: var(--brand-cyan-soft);
+  border-color: var(--brand-teal);
 }
 
 .citation-chunk-info {
@@ -2111,7 +2110,7 @@ html:not([data-app-mode="student"]) .student-only {
 .citation-chunk-title {
   font-size: 0.82rem;
   font-weight: 700;
-  color: var(--husky-navy);
+  color: var(--brand-navy);
   display: flex;
   align-items: center;
   gap: 0.45rem;
@@ -2123,7 +2122,7 @@ html:not([data-app-mode="student"]) .student-only {
   font-family: var(--font-mla);
   font-size: 0.9rem;
   font-weight: 700;
-  color: var(--husky-teal-hover);
+  color: var(--brand-teal-hover);
   background: #FFFFFF;
   border: 1px solid #B7DFEE;
   border-radius: var(--radius-sm);
@@ -2183,7 +2182,7 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .citation-reuse-bar {
-  background: var(--husky-cyan-soft);
+  background: var(--brand-cyan-soft);
   border: 1px solid #C2E5F4;
   border-radius: var(--radius-md);
   padding: 0.85rem 1rem;
@@ -2219,20 +2218,20 @@ html:not([data-app-mode="student"]) .student-only {
 }
 
 .citation-type-tab:hover {
-  border-color: var(--husky-teal);
-  color: var(--husky-navy);
+  border-color: var(--brand-teal);
+  color: var(--brand-navy);
 }
 
 .citation-type-tab.is-active {
-  background: var(--husky-teal);
-  border-color: var(--husky-teal);
+  background: var(--brand-teal);
+  border-color: var(--brand-teal);
   color: #FFFFFF;
 }
 
 .citation-locator-box {
   background: var(--surface-subtle);
   border: 1px solid var(--border-light);
-  border-left: 3px solid var(--husky-teal);
+  border-left: 3px solid var(--brand-teal);
   border-radius: var(--radius-md);
   padding: 0.9rem 1rem;
   display: flex;
@@ -2252,7 +2251,7 @@ html:not([data-app-mode="student"]) .student-only {
 .citation-checkbox-row input[type="checkbox"] {
   width: 18px;
   height: 18px;
-  accent-color: var(--husky-teal);
+  accent-color: var(--brand-teal);
 }
 
 .citation-preview-card {
@@ -2276,13 +2275,13 @@ html:not([data-app-mode="student"]) .student-only {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--husky-teal);
+  color: var(--brand-teal);
 }
 
 .citation-preview-value {
   font-family: var(--font-mla);
   font-size: 1rem;
-  color: var(--husky-navy);
+  color: var(--brand-navy);
   font-weight: 600;
 }
 
@@ -2290,7 +2289,7 @@ html:not([data-app-mode="student"]) .student-only {
   font-family: var(--font-mla);
   font-size: 0.98rem;
   line-height: 1.65;
-  color: var(--husky-navy);
+  color: var(--brand-navy);
   padding-left: 0.4in;
   text-indent: -0.4in;
 }
@@ -2308,7 +2307,7 @@ html:not([data-app-mode="student"]) .student-only {
 .bib-source-card {
   background: var(--surface-subtle);
   border: 1px solid var(--border-light);
-  border-left: 4px solid var(--husky-teal);
+  border-left: 4px solid var(--brand-teal);
   border-radius: var(--radius-md);
   padding: 0.9rem 1.05rem;
   display: flex;
@@ -2336,8 +2335,8 @@ html:not([data-app-mode="student"]) .student-only {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  background: var(--husky-teal-soft);
-  color: var(--husky-teal);
+  background: var(--brand-teal-soft);
+  color: var(--brand-teal);
   padding: 0.14rem 0.5rem;
   border-radius: var(--radius-pill);
 }
@@ -2352,7 +2351,7 @@ html:not([data-app-mode="student"]) .student-only {
   font-family: var(--font-mla);
   font-size: 1.02rem;
   line-height: 1.65;
-  color: var(--husky-navy);
+  color: var(--brand-navy);
   padding-left: 0.45in;
   text-indent: -0.45in;
   margin: 0;
@@ -2470,9 +2469,9 @@ html:not([data-app-mode="student"]) .student-only {
   position: fixed;
   bottom: 1.5rem;
   right: 1.5rem;
-  background: var(--husky-navy);
+  background: var(--brand-navy);
   color: #FFFFFF;
-  border-left: 4px solid var(--husky-cyan);
+  border-left: 4px solid var(--brand-cyan);
   padding: 0.85rem 1.2rem;
   border-radius: var(--radius-md);
   box-shadow: 0 10px 26px rgba(6, 26, 34, 0.28);
