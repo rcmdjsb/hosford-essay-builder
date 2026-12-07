@@ -7,10 +7,11 @@
 - **Zero external dependencies**: Pure HTML5, CSS3, and vanilla JavaScript. No npm packages, bundlers, frameworks, or external CDN fonts/scripts required.
 - **Instant execution**: Must run seamlessly both over a local/static HTTP server and directly via `file://` in Chrome/Chromebooks (classic deferred scripts with clean namespaced modules rather than CORS-restricted `file://` ES modules).
 - **Modular file structure**:
-  - `index.html` — Semantic page shell, accessible modal `<dialog>`, header, wizard progress bar, and main stage container.
-  - `style.css` — Hosford Husky design tokens, responsive Chromebook-first layout, wizard controls, authentic MLA preview sheet, and dedicated `@media print` rules.
-  - `export.js` — Pure essay stitching, MLA HTML/plain-text formatting, Clipboard API export (rich HTML + plain text fallback for Google Docs), and Print/PDF controller (`window.HosfordExport`).
-  - `app.js` — State schema, `localStorage` auto-save/restore, multi-page wizard navigation, dynamic Body Paragraphs & repeatable Evidence Chunks rendering, and confirmation dialog logic.
+  - `index.html`, `apa.html`, `chicago.html` — Dedicated format entry pages (`data-essay-style="mla" | "apa" | "chicago"`) with header format switcher buttons (**MLA** | **APA** | **Chicago**), accessible modal `<dialog>` elements, progress bar, and main stage container.
+  - `style.css` — Hosford Husky design tokens, responsive Chromebook-first layout, wizard controls, intentional citation builder, authentic MLA/APA/Chicago preview sheets, hanging-indent bibliographies, and dedicated `@media print` rules.
+  - `citations.js` — Style configurations (`MLA 9th`, `APA 7th`, `Chicago 17th N&B`), intentional in-text citation formatter, Chicago footnote builder, smart quote+citation stitcher, and alphabetized Works Cited / References / Bibliography generator (`window.HosfordCitations`).
+  - `export.js` — Multi-style essay stitching, rich HTML/plain-text clipboard export for Google Docs (including hanging-indent bibliographies), and PDF/print bundle builder (`window.HosfordExport`).
+  - `app.js` — Style-aware state schema with independent `localStorage` drafts per format, dynamic Body Paragraphs & repeatable Evidence Chunks, Intentional Citation tool, auto-unlocked Works Cited / References / Bibliography page, Sentence Stems popout, Video Help, and Review & Rubric self-assessment.
   - `PROJECT_RULES.md` — Architectural guidelines, branding standards, and data conventions.
 
 ## 3. Branding & Visual System (Hosford Middle School Huskies)
@@ -56,11 +57,28 @@
    - **4-Level Proficiency Rubric (DP, CP, PR, HP)**: Clickable Traits of Writing grid (`Ideas & Claim`, `Organization & Chunking`, `Evidence & Elaboration`, `Voice & Word Choice`, `Conventions & MLA Format`) across `DP` (Developing Proficiency), `CP` (Close to Proficiency), `PR` (Proficient), and `HP` (Highly Proficient).
    - **Self-Evaluation Summary & Print Integration**: Displays live self-assessment summary and attaches a clean, formatted Self-Assessment Summary sheet on a new page right after the MLA essay when printing/saving as PDF.
 
-## 5. Data Schema & Persistence
-- Student essay storage key: `hosford_essay_builder_v1` in `localStorage`.
+## 5. Dual-Mode Entry Flow & Zero-PII Privacy Architecture
+- **Teacher Home Page (Default — no `?mode=student` parameter)**:
+  - Displays the **Teacher Assignment Builder** home screen (`Assignment Title`, `Custom Teacher Instructions / Essay Prompt`, and checkboxes for Required Writing Sections: `Hook`, `Context`, `Thesis`, `Body 1–3`, `Counterargument`, `Conclusion`, `Works Cited` / `References` / `Bibliography`).
+  - Includes a prominent creator credit footer (`Created by Chris Bach — FailedStudent.com`) and a **Load Sample Middle School Demo** button.
+  - **Generate & Copy Student Link** encodes the teacher's title, prompt, and enabled sections into compact URL query parameters (`?mode=student&data=...` using `URLSearchParams` + UTF-8 base64url) and copies the full link to the clipboard.
+- **Distraction-Free Student View (`?mode=student` present)**:
+  - Zero-FOUC mode detection sets `data-app-mode="student"` in `<head>` before first paint, completely hiding the Teacher Assignment Builder, the `FailedStudent.com` credit footer/links, the format switcher, and all teacher controls.
+  - Decodes the assignment title, prompt instructions (pinned in a collapsible banner at the top of the workspace), and enabled sections (dynamically showing/hiding Intro boxes, Body Paragraphs, the dedicated Counterargument & Rebuttal page, Conclusion, and Works Cited/References/Bibliography).
+  - Student drafts persist strictly locally via `localStorage` keyed to format + assignment title (`hosford_essay_student_<style>_<assignment-slug>`) and local `.json` backup export/import (`Save .json` / `Load .json`). Zero backend database, zero logins, and zero student PII ever transmitted externally.
 - Teacher video settings storage key: `hosford_essay_video_settings_v1` in `localStorage` (preserved even when students click **Clear / Start New Essay**).
-- Auto-saved on every `input` event and structural change (add/remove chunk, add/remove body paragraph, page change, checklist/rubric updates).
 - **Clear / Start New Essay** requires explicit modal confirmation before clearing essay storage and resetting state.
+
+## 6. Intentional Citation Tool & Auto-Unlocked Works Cited / References / Bibliography Generator
+- Every Evidence Chunk inside Body Paragraphs 1..N includes an **Intentional Citation Bar** (`+ Cite This Quote`) that opens `#citation-dialog`.
+- Students can add a **Book**, **Article / Website**, or **Video / Film** source (or pick an already-saved source from their Source Library), enter the specific **Page # / Paragraph # / Timestamp** for that quote, and indicate whether they already named the author in their sentence (MLA/APA).
+- Entering the **first in-text citation** automatically unlocks the dedicated **Works Cited** (MLA) / **References** (APA) / **Bibliography** (Chicago) Generator page in the wizard stepper, alphabetizes entries with true hanging indents (`0.5in`), and automatically attaches the source page to the Final Formatted Essay, Google Docs copy, and Print/PDF bundle.
+
+## 7. Multi-Style Format Support (MLA, APA, Chicago)
+- Top header buttons (**MLA** → `index.html`, **APA** → `apa.html`, **Chicago** → `chicago.html`) switch between three dedicated essay builders with independent `localStorage` drafts:
+  - **MLA (9th ed.)**: Top-left 4-line MLA heading, centered plain title, top-right `<LastName> 1`, `(Author Page)` citations, and **Works Cited**.
+  - **APA (7th ed. Student Paper)**: Dedicated APA Title Page (Page 1, centered bold title, student/school/course/instructor/date), Essay starting on Page 2 with repeated bold title, `(Author, Year, p. X)` citations, and **References**.
+  - **Chicago (17th ed. Notes & Bibliography)**: Dedicated Chicago Title Page, Essay body with superscript footnote numbers (`¹`, `²`), formatted numbered footnotes block (full first note + shortened subsequent notes), and **Bibliography**.
 
 ## 6. Paragraph Video Help & Teacher Customization
 - Each paragraph writing page (**Introduction**, **Body Paragraphs 1..N**, and **Conclusion**) displays a distraction-free **Watch Video Help** button in the page header.

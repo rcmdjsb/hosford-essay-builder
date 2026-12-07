@@ -89,6 +89,290 @@ body {
   outline: 2px solid var(--husky-cyan);
 }
 
+/* Zero-FOUC Mode Isolation (Teacher Home Page vs. Student View) */
+html[data-app-mode="student"] .teacher-only {
+  display: none !important;
+}
+
+html:not([data-app-mode="student"]) .student-only {
+  display: none !important;
+}
+
+/* ==========================================================================
+   Teacher Assignment Builder Home Page & Creator Credit Bar
+   ========================================================================== */
+.teacher-home {
+  width: 100%;
+  max-width: 960px;
+  margin: 1.75rem auto 2.5rem;
+  padding: 0 1.25rem;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+}
+
+.teacher-hero {
+  background: linear-gradient(135deg, var(--husky-navy) 0%, #0D3545 100%);
+  color: #FFFFFF;
+  border-radius: var(--radius-lg);
+  padding: 1.75rem 2rem;
+  border-bottom: 4px solid var(--husky-cyan);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.teacher-hero-text {
+  flex: 1;
+  min-width: 260px;
+}
+
+.teacher-hero .page-kicker {
+  color: var(--husky-cyan);
+}
+
+.teacher-hero-title {
+  margin: 0.15rem 0 0.5rem;
+  font-size: 1.55rem;
+  line-height: 1.25;
+  color: #FFFFFF;
+}
+
+.teacher-hero-desc {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: #D7ECF5;
+  max-width: 60ch;
+}
+
+.teacher-hero-cta {
+  flex-shrink: 0;
+}
+
+.teacher-preset-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.teacher-sections-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin-top: 0.35rem;
+}
+
+.section-toggle-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.78rem 0.9rem 0.78rem 2.35rem;
+  background: var(--surface-subtle);
+  border: 1.5px solid var(--border-light);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.section-toggle-card:hover {
+  border-color: var(--husky-teal);
+  background: #FFFFFF;
+}
+
+.section-toggle-card:has(input:checked) {
+  background: var(--husky-teal-soft);
+  border-color: var(--husky-teal);
+}
+
+.section-toggle-card input[type="checkbox"] {
+  position: absolute;
+  left: 0.8rem;
+  top: 0.88rem;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--husky-teal);
+  cursor: pointer;
+}
+
+.section-toggle-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--husky-navy);
+  line-height: 1.25;
+}
+
+.section-toggle-sub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+
+.teacher-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  padding-top: 0.4rem;
+}
+
+.generated-link-box {
+  background: var(--husky-cyan-soft);
+  border: 1.5px solid var(--husky-teal);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.generated-link-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.generated-link-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.generated-link-row .input-text {
+  flex: 1;
+  min-width: 240px;
+  font-size: 0.86rem;
+  background: #FFFFFF;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Prominent Creator Credit Footer (Teacher Home Page Only) */
+.creator-footer {
+  background: var(--husky-navy);
+  color: #D7ECF5;
+  border-top: 3px solid var(--husky-teal);
+  margin-top: auto;
+}
+
+.creator-footer-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1.15rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  flex-wrap: wrap;
+}
+
+.creator-credit-line {
+  margin: 0;
+  font-size: 0.96rem;
+  color: #FFFFFF;
+}
+
+.creator-credit-link {
+  color: var(--husky-cyan);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.creator-credit-link:hover {
+  color: #FFFFFF;
+}
+
+.creator-privacy-line {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #A8CAD8;
+}
+
+/* ==========================================================================
+   Student View Pinned Assignment Prompt Banner
+   ========================================================================== */
+.student-workspace {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.assignment-banner {
+  background: var(--husky-cyan-soft);
+  border-bottom: 1.5px solid #B7DFEE;
+}
+
+.assignment-banner-inner {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 0.85rem 1.25rem;
+}
+
+.assignment-banner-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.assignment-banner-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.assignment-banner-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: var(--husky-teal);
+  color: #FFFFFF;
+  padding: 0.18rem 0.58rem;
+  border-radius: var(--radius-pill);
+}
+
+.assignment-banner-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--husky-navy);
+}
+
+.assignment-banner-instructions {
+  margin: 0.5rem 0 0;
+  font-size: 0.92rem;
+  line-height: 1.52;
+  color: var(--text-secondary);
+  white-space: pre-line;
+}
+
+.assignment-banner-instructions[hidden] {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .teacher-sections-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .teacher-hero {
+    padding: 1.35rem 1.25rem;
+  }
+}
+
 /* ==========================================================================
    Top Header (Deep Navy)
    ========================================================================== */
@@ -140,6 +424,48 @@ body {
   color: var(--husky-cyan);
   font-weight: 500;
   letter-spacing: 0.02em;
+}
+
+/* Format Switcher (MLA | APA | Chicago) */
+.style-switcher {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(124, 201, 232, 0.28);
+  border-radius: var(--radius-pill);
+  padding: 3px;
+  gap: 2px;
+}
+
+.style-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #D7ECF5;
+  text-decoration: none;
+  padding: 0.34rem 0.78rem;
+  border-radius: var(--radius-pill);
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.style-switch-btn:hover {
+  color: #FFFFFF;
+  background: rgba(124, 201, 232, 0.2);
+}
+
+.style-switch-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.style-switch-btn.is-active {
+  background: var(--husky-teal);
+  color: #FFFFFF;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
 }
 
 .header-actions {
@@ -1755,6 +2081,389 @@ body {
 }
 
 /* ==========================================================================
+   Intentional Citation Bar (Inside Body Paragraph Evidence Chunks)
+   ========================================================================== */
+.citation-chunk-bar {
+  background: #FFFFFF;
+  border: 1.5px solid #C6E2EE;
+  border-radius: var(--radius-md);
+  padding: 0.72rem 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.citation-chunk-bar.has-citation {
+  background: var(--husky-cyan-soft);
+  border-color: var(--husky-teal);
+}
+
+.citation-chunk-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.citation-chunk-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--husky-navy);
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.citation-pill-preview {
+  display: inline-block;
+  font-family: var(--font-mla);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--husky-teal-hover);
+  background: #FFFFFF;
+  border: 1px solid #B7DFEE;
+  border-radius: var(--radius-sm);
+  padding: 0.08rem 0.48rem;
+}
+
+.citation-chunk-sub {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.citation-chunk-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+/* Intentional Citation Modal (<dialog>) */
+.citation-dialog {
+  border: none;
+  border-radius: var(--radius-lg);
+  padding: 0;
+  max-width: 640px;
+  width: calc(100% - 2rem);
+  max-height: calc(100vh - 2rem);
+  box-shadow: 0 24px 60px rgba(6, 26, 34, 0.36);
+  background: #FFFFFF;
+  color: var(--text-primary);
+  overflow: hidden;
+}
+
+.citation-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.citation-dialog::backdrop {
+  background: rgba(6, 26, 34, 0.6);
+  backdrop-filter: blur(3px);
+}
+
+.citation-dialog-form {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 2rem);
+}
+
+.citation-dialog-body {
+  padding: 1.15rem 1.35rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  background: #FFFFFF;
+}
+
+.citation-reuse-bar {
+  background: var(--husky-cyan-soft);
+  border: 1px solid #C2E5F4;
+  border-radius: var(--radius-md);
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.citation-source-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.citation-type-tabs {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.citation-type-tab {
+  appearance: none;
+  font-family: var(--font-ui);
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: var(--surface-subtle);
+  border: 1.5px solid var(--border-light);
+  border-radius: var(--radius-pill);
+  padding: 0.38rem 0.9rem;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.citation-type-tab:hover {
+  border-color: var(--husky-teal);
+  color: var(--husky-navy);
+}
+
+.citation-type-tab.is-active {
+  background: var(--husky-teal);
+  border-color: var(--husky-teal);
+  color: #FFFFFF;
+}
+
+.citation-locator-box {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-light);
+  border-left: 3px solid var(--husky-teal);
+  border-radius: var(--radius-md);
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.citation-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.citation-checkbox-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--husky-teal);
+}
+
+.citation-preview-card {
+  background: #F4F9FC;
+  border: 1px solid #C2E5F4;
+  border-radius: var(--radius-md);
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.citation-preview-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.citation-preview-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--husky-teal);
+}
+
+.citation-preview-value {
+  font-family: var(--font-mla);
+  font-size: 1rem;
+  color: var(--husky-navy);
+  font-weight: 600;
+}
+
+.citation-preview-bib {
+  font-family: var(--font-mla);
+  font-size: 0.98rem;
+  line-height: 1.65;
+  color: var(--husky-navy);
+  padding-left: 0.4in;
+  text-indent: -0.4in;
+}
+
+/* ==========================================================================
+   Works Cited / References / Bibliography Generator Page & Essay Preview
+   ========================================================================== */
+.bib-sources-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.bib-source-card {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-light);
+  border-left: 4px solid var(--husky-teal);
+  border-radius: var(--radius-md);
+  padding: 0.9rem 1.05rem;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.bib-source-main {
+  flex: 1;
+  min-width: 240px;
+}
+
+.bib-source-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.bib-source-type-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--husky-teal-soft);
+  color: var(--husky-teal);
+  padding: 0.14rem 0.5rem;
+  border-radius: var(--radius-pill);
+}
+
+.bib-source-usage {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.bib-source-entry {
+  font-family: var(--font-mla);
+  font-size: 1.02rem;
+  line-height: 1.65;
+  color: var(--husky-navy);
+  padding-left: 0.45in;
+  text-indent: -0.45in;
+  margin: 0;
+}
+
+.bib-source-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+/* Formatted Essay Paper Extensions: APA Title Page, Chicago Title Page, Footnotes, Bib */
+.paper-page-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.35rem auto;
+  max-width: 8.5in;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.paper-page-divider::before,
+.paper-page-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border-strong);
+}
+
+.apa-title-bold {
+  font-weight: bold !important;
+}
+
+.title-page-apa-block {
+  margin-top: 1.8in;
+  text-align: center;
+}
+
+.title-page-chicago-top {
+  margin-top: 2.1in;
+  text-align: center;
+}
+
+.chicago-title-main {
+  margin: 0;
+  font-size: 12pt;
+  font-weight: normal;
+}
+
+.title-page-chicago-bottom {
+  margin-top: 2.8in;
+  text-align: center;
+}
+
+.title-page-line,
+.title-page-spacer {
+  margin: 0;
+  padding: 0;
+  text-align: center;
+  text-indent: 0;
+}
+
+.chicago-fn-ref {
+  font-size: 0.72em;
+  line-height: 0;
+  vertical-align: super;
+  margin-left: 1px;
+}
+
+.chicago-footnotes-block {
+  margin-top: 1.25rem;
+  padding-top: 0.5rem;
+}
+
+.chicago-fn-rule {
+  width: 2in;
+  margin: 0 0 0.5rem 0;
+  border: none;
+  border-top: 1px solid #000000;
+}
+
+.chicago-fn-item {
+  margin: 0 0 0.35rem 0;
+  font-size: 10.5pt;
+  line-height: 1.45;
+  text-indent: 0.5in;
+  text-align: left;
+}
+
+.bib-entry {
+  margin: 0;
+  padding-left: 0.5in;
+  text-indent: -0.5in;
+  text-align: left;
+  font-family: var(--font-mla);
+  font-size: 12pt;
+  line-height: 2;
+}
+
+.bib-entry-chicago {
+  line-height: 1.4;
+  margin-bottom: 12pt;
+}
+
+/* ==========================================================================
    Toast Notification
    ========================================================================== */
 .toast {
@@ -1854,6 +2563,26 @@ body {
     text-indent: 0.5in !important;
     orphans: 2;
     widows: 2;
+  }
+
+  #print-bundle .print-page-break {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  #print-bundle .print-title-page {
+    min-height: 8.5in;
+  }
+
+  #print-bundle .bib-entry {
+    padding-left: 0.5in !important;
+    text-indent: -0.5in !important;
+    line-height: 2 !important;
+  }
+
+  #print-bundle .bib-entry-chicago {
+    line-height: 1.4 !important;
+    margin-bottom: 12pt !important;
   }
 
   /* Self-Assessment Summary Page (clean page break after MLA essay) */

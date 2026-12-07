@@ -7,11 +7,146 @@
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'hosford_essay_builder_v1';
+  var Citations = window.HosfordCitations;
+  var Export = window.HosfordExport;
+  var ACTIVE_STYLE = (document.body && document.body.getAttribute('data-essay-style')) || 'mla';
+  var STYLE_CFG = Citations.getStyleConfig(ACTIVE_STYLE);
+
+  var ALL_SECTION_KEYS = [
+    'hook',
+    'context',
+    'thesis',
+    'body1',
+    'body2',
+    'body3',
+    'counterargument',
+    'conclusion',
+    'worksCited'
+  ];
+
+  function createDefaultSectionsMap() {
+    return {
+      hook: true,
+      context: true,
+      thesis: true,
+      body1: true,
+      body2: true,
+      body3: true,
+      counterargument: false,
+      conclusion: true,
+      worksCited: false
+    };
+  }
+
+  function encodeAssignmentData(payload) {
+    var json = JSON.stringify(payload);
+    var utf8 = unescape(encodeURIComponent(json));
+    return window.btoa(utf8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function decodeAssignmentData(rawParam) {
+    var fallback = {
+      title: '',
+      instructions: '',
+      sections: createDefaultSectionsMap()
+    };
+    if (!rawParam) return fallback;
+
+    var parsed = null;
+    try {
+      if (rawParam.charAt(0) === '{') {
+        parsed = JSON.parse(rawParam);
+      } else {
+        var b64 = rawParam.replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4) b64 += '=';
+        var decodedStr = decodeURIComponent(escape(window.atob(b64)));
+        parsed = JSON.parse(decodedStr);
+      }
+    } catch (err) {
+      return fallback;
+    }
+
+    if (!parsed || typeof parsed !== 'object') return fallback;
+
+    var sections = {};
+    if (Array.isArray(parsed.s)) {
+      var enabledLookup = {};
+      for (var i = 0; i < parsed.s.length; i++) {
+        enabledLookup[parsed.s[i]] = true;
+      }
+      for (var j = 0; j < ALL_SECTION_KEYS.length; j++) {
+        var k = ALL_SECTION_KEYS[j];
+        sections[k] = Boolean(enabledLookup[k]);
+      }
+    } else if (parsed.sections && typeof parsed.sections === 'object') {
+      for (var m = 0; m < ALL_SECTION_KEYS.length; m++) {
+        var key = ALL_SECTION_KEYS[m];
+        sections[key] = Boolean(parsed.sections[key]);
+      }
+    } else {
+      sections = createDefaultSectionsMap();
+    }
+
+    return {
+      title: typeof parsed.t === 'string' ? parsed.t.trim() : (typeof parsed.title === 'string' ? parsed.title.trim() : ''),
+      instructions: typeof parsed.i === 'string' ? parsed.i.trim() : (typeof parsed.instructions === 'string' ? parsed.instructions.trim() : ''),
+      sections: sections
+    };
+  }
+
+  function slugifyAssignmentKey(title) {
+    var slug = String(title || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48);
+    return slug || 'default';
+  }
+
+  function buildStudentUrl(config) {
+    var enabledKeys = [];
+    for (var i = 0; i < ALL_SECTION_KEYS.length; i++) {
+      var k = ALL_SECTION_KEYS[i];
+      if (config.sections && config.sections[k]) {
+        enabledKeys.push(k);
+      }
+    }
+    var compactPayload = {
+      t: String(config.title || '').trim(),
+      i: String(config.instructions || '').trim(),
+      s: enabledKeys
+    };
+    var params = new URLSearchParams();
+    params.set('mode', 'student');
+    params.set('data', encodeAssignmentData(compactPayload));
+    var baseUrl = window.location.href.split('?')[0].split('#')[0];
+    return baseUrl + '?' + params.toString();
+  }
+
+  var urlParams = new URLSearchParams(window.location.search);
+  var IS_STUDENT_MODE = urlParams.get('mode') === 'student';
+  document.documentElement.setAttribute('data-app-mode', IS_STUDENT_MODE ? 'student' : 'teacher');
+
+  var ASSIGNMENT = IS_STUDENT_MODE
+    ? decodeAssignmentData(urlParams.get('data'))
+    : { title: '', instructions: '', sections: createDefaultSectionsMap() };
+  var ENABLED_SECTIONS = ASSIGNMENT.sections;
+
+  var STORAGE_KEY = IS_STUDENT_MODE
+    ? 'hosford_essay_student_' + ACTIVE_STYLE + '_' + slugifyAssignmentKey(ASSIGNMENT.title)
+    : STYLE_CFG.storageKey;
   var VIDEO_SETTINGS_KEY = 'hosford_essay_video_settings_v1';
   var SCHEMA_VERSION = 2;
-  var DEFAULT_BODY_PARAGRAPHS = 3;
-  var Export = window.HosfordExport;
+
+  function getInitialBodyCount() {
+    var count = 0;
+    if (ENABLED_SECTIONS.body1) count += 1;
+    if (ENABLED_SECTIONS.body2) count += 1;
+    if (ENABLED_SECTIONS.body3) count += 1;
+    return count;
+  }
+
+  var DEFAULT_BODY_PARAGRAPHS = Math.max(1, getInitialBodyCount());
 
   /* ========================================================================
      Teacher-Configurable Default YouTube Mini-Lesson Videos
@@ -174,6 +309,41 @@
         'In a society where ______, this message reminds us to ',
         'Long after finishing [Title], readers are left to think about how '
       ]
+    },
+    counterclaim: {
+      kicker: 'Counterargument \u00B7 Sentence Stems',
+      title: 'Counterclaim (The Other Side)',
+      tip: 'Fairly acknowledge the strongest reason why someone might disagree with your claim.',
+      stems: [
+        'Some people might argue that ',
+        'On the other hand, critics often point out that ',
+        'It is understandable to believe that ______, because ',
+        'At first glance, it might seem like ',
+        'A common opposing viewpoint is that '
+      ]
+    },
+    rebuttal: {
+      kicker: 'Counterargument \u00B7 Sentence Stems',
+      title: 'Rebuttal & Evidence',
+      tip: 'Politely push back with stronger evidence or reasoning showing why your claim still holds true.',
+      stems: [
+        'However, this view overlooks the fact that ',
+        'While that may be true in some cases, the stronger evidence shows that ',
+        'Even so, [Author/Text] proves otherwise when ',
+        'Despite this concern, the reality is that ',
+        'What this argument misses is that '
+      ]
+    },
+    tieBack: {
+      kicker: 'Counterargument \u00B7 Sentence Stems',
+      title: 'Tie-Back Sentence',
+      tip: 'Wrap up your rebuttal and reinforce why your main thesis is still the strongest answer.',
+      stems: [
+        'Therefore, even after considering the other side, it is clear that ',
+        'Because of this, my claim that ______ remains stronger.',
+        'Ultimately, this proves that ',
+        'For this reason, the evidence still points directly to '
+      ]
     }
   };
 
@@ -187,6 +357,11 @@
     return {
       id: makeId('ev'),
       quote: '',
+      citation: {
+        sourceId: '',
+        locator: '',
+        authorInSentence: false
+      },
       summary: '',
       explanation: ''
     };
@@ -203,12 +378,14 @@
 
   function createEmptyReview() {
     var checklist = {};
-    for (var i = 0; i < Export.CHECKLIST_ITEMS.length; i++) {
-      checklist[Export.CHECKLIST_ITEMS[i].id] = false;
+    var checklistDefs = Export.getChecklistItems(ACTIVE_STYLE);
+    for (var i = 0; i < checklistDefs.length; i++) {
+      checklist[checklistDefs[i].id] = false;
     }
     var rubric = {};
-    for (var j = 0; j < Export.RUBRIC_TRAITS.length; j++) {
-      rubric[Export.RUBRIC_TRAITS[j].id] = '';
+    var rubricDefs = Export.getRubricTraits(ACTIVE_STYLE);
+    for (var j = 0; j < rubricDefs.length; j++) {
+      rubric[rubricDefs[j].id] = '';
     }
     return {
       checklist: checklist,
@@ -229,7 +406,9 @@
         teacherName: '',
         classPeriod: '',
         date: '',
-        title: ''
+        title: '',
+        school: 'Hosford Middle School',
+        subtitle: ''
       },
       intro: {
         hook: '',
@@ -237,6 +416,17 @@
         claim: ''
       },
       bodyParagraphs: defaultBodies,
+      counterargument: {
+        counterclaim: '',
+        rebuttal: '',
+        citation: {
+          sourceId: '',
+          locator: '',
+          authorInSentence: false
+        },
+        tieBack: ''
+      },
+      sources: [],
       conclusion: {
         restatedClaim: '',
         summaryOfBody: '',
@@ -256,6 +446,8 @@
       base.setup.classPeriod = typeof raw.setup.classPeriod === 'string' ? raw.setup.classPeriod : '';
       base.setup.date = typeof raw.setup.date === 'string' ? raw.setup.date : '';
       base.setup.title = typeof raw.setup.title === 'string' ? raw.setup.title : '';
+      base.setup.school = typeof raw.setup.school === 'string' ? raw.setup.school : 'Hosford Middle School';
+      base.setup.subtitle = typeof raw.setup.subtitle === 'string' ? raw.setup.subtitle : '';
     }
 
     if (raw.intro && typeof raw.intro === 'object') {
@@ -264,15 +456,43 @@
       base.intro.claim = typeof raw.intro.claim === 'string' ? raw.intro.claim : '';
     }
 
+    if (Array.isArray(raw.sources)) {
+      base.sources = raw.sources
+        .filter(function (s) {
+          return s && typeof s === 'object';
+        })
+        .map(function (s) {
+          var validType = s.sourceType === 'article' || s.sourceType === 'video' ? s.sourceType : 'book';
+          return {
+            id: s.id ? String(s.id) : makeId('src'),
+            sourceType: validType,
+            authorFirst: typeof s.authorFirst === 'string' ? s.authorFirst : '',
+            authorLast: typeof s.authorLast === 'string' ? s.authorLast : '',
+            title: typeof s.title === 'string' ? s.title : '',
+            containerTitle: typeof s.containerTitle === 'string' ? s.containerTitle : '',
+            publisher: typeof s.publisher === 'string' ? s.publisher : '',
+            city: typeof s.city === 'string' ? s.city : '',
+            year: typeof s.year === 'string' ? s.year : '',
+            url: typeof s.url === 'string' ? s.url : ''
+          };
+        });
+    }
+
     var oldBodyCount = 0;
     if (Array.isArray(raw.bodyParagraphs) && raw.bodyParagraphs.length > 0) {
       base.bodyParagraphs = raw.bodyParagraphs.map(function (bp) {
         var chunks = [];
         if (bp && Array.isArray(bp.evidenceChunks) && bp.evidenceChunks.length > 0) {
           chunks = bp.evidenceChunks.map(function (ch) {
+            var cit = (ch && ch.citation && typeof ch.citation === 'object') ? ch.citation : {};
             return {
               id: (ch && ch.id) ? String(ch.id) : makeId('ev'),
               quote: (ch && typeof ch.quote === 'string') ? ch.quote : '',
+              citation: {
+                sourceId: typeof cit.sourceId === 'string' ? cit.sourceId : '',
+                locator: typeof cit.locator === 'string' ? cit.locator : '',
+                authorInSentence: Boolean(cit.authorInSentence)
+              },
               summary: (ch && typeof ch.summary === 'string') ? ch.summary : '',
               explanation: (ch && typeof ch.explanation === 'string') ? ch.explanation : ''
             };
@@ -301,6 +521,20 @@
     }
     base.schemaVersion = SCHEMA_VERSION;
 
+    if (raw.counterargument && typeof raw.counterargument === 'object') {
+      var caCit = (raw.counterargument.citation && typeof raw.counterargument.citation === 'object')
+        ? raw.counterargument.citation
+        : {};
+      base.counterargument.counterclaim = typeof raw.counterargument.counterclaim === 'string' ? raw.counterargument.counterclaim : '';
+      base.counterargument.rebuttal = typeof raw.counterargument.rebuttal === 'string' ? raw.counterargument.rebuttal : '';
+      base.counterargument.citation = {
+        sourceId: typeof caCit.sourceId === 'string' ? caCit.sourceId : '',
+        locator: typeof caCit.locator === 'string' ? caCit.locator : '',
+        authorInSentence: Boolean(caCit.authorInSentence)
+      };
+      base.counterargument.tieBack = typeof raw.counterargument.tieBack === 'string' ? raw.counterargument.tieBack : '';
+    }
+
     if (raw.conclusion && typeof raw.conclusion === 'object') {
       base.conclusion.restatedClaim = typeof raw.conclusion.restatedClaim === 'string' ? raw.conclusion.restatedClaim : '';
       base.conclusion.summaryOfBody = typeof raw.conclusion.summaryOfBody === 'string' ? raw.conclusion.summaryOfBody : '';
@@ -324,7 +558,8 @@
       }
     }
 
-    var totalPages = 5 + base.bodyParagraphs.length;
+    var hasBibPage = Citations.hasAnyCitationOrSource(base);
+    var totalPages = (hasBibPage ? 6 : 5) + base.bodyParagraphs.length;
     if (typeof raw.currentPageIndex === 'number' && raw.currentPageIndex >= 0) {
       var adjustedIndex = raw.currentPageIndex;
       if (migratedAdded > 0 && oldBodyCount > 0 && raw.currentPageIndex >= 2 + oldBodyCount) {
@@ -731,6 +966,361 @@
   }
 
   /* ========================================================================
+     Intentional Citation & Source Builder Controller
+     ======================================================================== */
+  var elCitationDialog = document.getElementById('citation-dialog');
+  var elCitationForm = document.getElementById('citation-form');
+  var elCitationClose = document.getElementById('citation-dialog-close');
+  var elCitationCancel = document.getElementById('citation-dialog-cancel');
+  var elCitationSave = document.getElementById('citation-dialog-save');
+  var elCitationTitle = document.getElementById('citation-dialog-title');
+  var elCitationKicker = document.getElementById('citation-dialog-kicker');
+  var elCitationReuseBar = document.getElementById('citation-reuse-bar');
+  var elCitationExistingSelect = document.getElementById('citation-existing-source');
+  var elCitationSourceFields = document.getElementById('citation-source-fields');
+  var elCitationLocatorBox = document.getElementById('citation-locator-box');
+  var elCitationLocator = document.getElementById('citation-locator');
+  var elCitationAuthorRow = document.getElementById('citation-author-in-sentence-row');
+  var elCitationAuthorCheck = document.getElementById('citation-author-in-sentence');
+  var elCitationPreviewInTextRow = document.getElementById('citation-preview-intext-row');
+  var elCitationPreviewInTextLabel = document.getElementById('citation-preview-intext-label');
+  var elCitationPreviewInText = document.getElementById('citation-preview-intext');
+  var elCitationPreviewBibLabel = document.getElementById('citation-preview-bib-label');
+  var elCitationPreviewBib = document.getElementById('citation-preview-bib');
+  var elCitationFooterHint = document.getElementById('citation-footer-hint');
+  var elCitationError = document.getElementById('citation-form-error');
+
+  var elSrcAuthorFirst = document.getElementById('src-author-first');
+  var elSrcAuthorLast = document.getElementById('src-author-last');
+  var elSrcTitle = document.getElementById('src-title');
+  var elSrcTitleLabel = document.getElementById('src-title-label');
+  var elSrcContainerGroup = document.getElementById('src-container-group');
+  var elSrcContainer = document.getElementById('src-container');
+  var elSrcContainerLabel = document.getElementById('src-container-label');
+  var elSrcPublisher = document.getElementById('src-publisher');
+  var elSrcPublisherLabel = document.getElementById('src-publisher-label');
+  var elSrcYear = document.getElementById('src-year');
+  var elSrcCityGroup = document.getElementById('src-city-group');
+  var elSrcCity = document.getElementById('src-city');
+  var elSrcUrlGroup = document.getElementById('src-url-group');
+  var elSrcUrl = document.getElementById('src-url');
+  var elTypeTabs = elCitationDialog ? elCitationDialog.querySelectorAll('.citation-type-tab') : [];
+
+  var citationModalContext = {
+    mode: 'chunk',
+    bodyIndex: 0,
+    chunkIndex: 0,
+    editingSourceId: '',
+    sourceType: 'book'
+  };
+
+  function findSourceById(sourceId) {
+    if (!sourceId || !Array.isArray(state.sources)) return null;
+    for (var i = 0; i < state.sources.length; i++) {
+      if (state.sources[i].id === sourceId) return state.sources[i];
+    }
+    return null;
+  }
+
+  function applySourceTypeUi(type) {
+    citationModalContext.sourceType = type;
+    for (var i = 0; i < elTypeTabs.length; i++) {
+      var tab = elTypeTabs[i];
+      var active = tab.getAttribute('data-source-type') === type;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    }
+
+    if (type === 'article') {
+      elSrcTitleLabel.textContent = 'Article or Webpage Title';
+      elSrcTitle.placeholder = 'e.g., Why Sleep Matters for Teens';
+      elSrcContainerGroup.hidden = false;
+      elSrcContainerLabel.textContent = 'Website or Publication Name';
+      elSrcContainer.placeholder = 'e.g., Newsela, Scholastic, or Smithsonian Magazine';
+      elSrcPublisherLabel.textContent = 'Organization / Publisher (optional)';
+      elSrcPublisher.placeholder = 'e.g., National Geographic';
+      elSrcCityGroup.hidden = true;
+      elSrcUrlGroup.hidden = false;
+    } else if (type === 'video') {
+      elSrcTitleLabel.textContent = 'Video or Film Title';
+      elSrcTitle.placeholder = 'e.g., How to Write Strong Essay Body Paragraphs';
+      elSrcContainerGroup.hidden = false;
+      elSrcContainerLabel.textContent = 'Platform';
+      elSrcContainer.placeholder = 'e.g., YouTube, Vimeo, or Netflix';
+      elSrcPublisherLabel.textContent = 'Channel / Uploader / Studio';
+      elSrcPublisher.placeholder = 'e.g., Scribbr';
+      elSrcCityGroup.hidden = true;
+      elSrcUrlGroup.hidden = false;
+    } else {
+      elSrcTitleLabel.textContent = 'Book Title';
+      elSrcTitle.placeholder = 'e.g., The Outsiders';
+      elSrcContainerGroup.hidden = true;
+      elSrcPublisherLabel.textContent = 'Publisher';
+      elSrcPublisher.placeholder = 'e.g., Viking Press';
+      elSrcCityGroup.hidden = false;
+      elSrcUrlGroup.hidden = true;
+    }
+  }
+
+  function fillSourceInputs(src) {
+    var s = src || {};
+    applySourceTypeUi(s.sourceType || 'book');
+    elSrcAuthorFirst.value = s.authorFirst || '';
+    elSrcAuthorLast.value = s.authorLast || '';
+    elSrcTitle.value = s.title || '';
+    elSrcContainer.value = s.containerTitle || '';
+    elSrcPublisher.value = s.publisher || '';
+    elSrcYear.value = s.year || '';
+    elSrcCity.value = s.city || '';
+    elSrcUrl.value = s.url || '';
+  }
+
+  function readDraftSourceFromModal() {
+    return {
+      id: citationModalContext.editingSourceId || 'preview',
+      sourceType: citationModalContext.sourceType,
+      authorFirst: elSrcAuthorFirst.value.trim(),
+      authorLast: elSrcAuthorLast.value.trim(),
+      title: elSrcTitle.value.trim(),
+      containerTitle: elSrcContainer.value.trim(),
+      publisher: elSrcPublisher.value.trim(),
+      city: elSrcCity.value.trim(),
+      year: elSrcYear.value.trim(),
+      url: elSrcUrl.value.trim()
+    };
+  }
+
+  function updateCitationLivePreview() {
+    var draftSource = readDraftSourceFromModal();
+    var hasMinimal = Boolean(draftSource.title || draftSource.authorLast || draftSource.authorFirst);
+    var draftCit = {
+      locator: elCitationLocator.value.trim(),
+      authorInSentence: elCitationAuthorCheck.checked
+    };
+
+    elCitationPreviewBibLabel.textContent = STYLE_CFG.bibTitle + ' Entry Preview';
+
+    if (!hasMinimal) {
+      elCitationPreviewInText.textContent = 'Fill in a title or author above to preview...';
+      elCitationPreviewBib.textContent = 'Fill in a title or author above to preview...';
+      return;
+    }
+
+    if (citationModalContext.mode === 'chunk' || citationModalContext.mode === 'counterargument') {
+      if (ACTIVE_STYLE === 'chicago') {
+        elCitationPreviewInTextLabel.textContent = 'Chicago Footnote Preview';
+        var fn = Citations.formatChicagoFootnote(draftSource, draftCit.locator, 1, false);
+        elCitationPreviewInText.innerHTML = 'In text: <sup>1</sup> &nbsp;&bull;&nbsp; Footnote: ' + fn.html;
+      } else {
+        elCitationPreviewInTextLabel.textContent = STYLE_CFG.shortName + ' In-Text Citation Preview';
+        var inText = Citations.formatInTextCitation(draftSource, draftCit, ACTIVE_STYLE);
+        elCitationPreviewInText.textContent = inText || '(Enter a page number or uncheck "already named author")';
+      }
+    }
+
+    var bibEntry = Citations.formatBibliographyEntry(draftSource, ACTIVE_STYLE);
+    elCitationPreviewBib.innerHTML = bibEntry.html;
+  }
+
+  function closeCitationModal() {
+    if (elCitationDialog && elCitationDialog.open) {
+      elCitationDialog.close();
+    }
+  }
+
+  function openCitationModal(options) {
+    var opts = options || {};
+    citationModalContext.mode = opts.mode || 'chunk';
+    citationModalContext.bodyIndex = typeof opts.bodyIndex === 'number' ? opts.bodyIndex : 0;
+    citationModalContext.chunkIndex = typeof opts.chunkIndex === 'number' ? opts.chunkIndex : 0;
+    citationModalContext.editingSourceId = opts.sourceId || '';
+    elCitationError.hidden = true;
+    elCitationError.textContent = '';
+
+    elCitationKicker.textContent = 'Intentional Citation Tool \u00B7 ' + STYLE_CFG.shortName;
+    elCitationLocator.placeholder = STYLE_CFG.locatorPlaceholder;
+    elCitationFooterHint.textContent = 'Automatically updates your ' + STYLE_CFG.bibGeneratorTitle + '.';
+
+    if (citationModalContext.mode === 'chunk' || citationModalContext.mode === 'counterargument') {
+      var existingCit = { sourceId: '', locator: '', authorInSentence: false };
+      if (citationModalContext.mode === 'counterargument') {
+        existingCit = (state.counterargument && state.counterargument.citation) || existingCit;
+      } else {
+        var bp = state.bodyParagraphs[citationModalContext.bodyIndex];
+        var chunk = bp && bp.evidenceChunks[citationModalContext.chunkIndex];
+        existingCit = (chunk && chunk.citation) || existingCit;
+      }
+      var linkedSource = findSourceById(existingCit.sourceId);
+
+      elCitationTitle.textContent = linkedSource ? 'Edit Quote Citation' : 'Cite This Quote';
+      elCitationSave.textContent = ACTIVE_STYLE === 'chicago' ? 'Save & Attach Footnote' : 'Save & Attach Citation';
+      elCitationLocatorBox.hidden = false;
+      elCitationPreviewInTextRow.hidden = false;
+      elCitationAuthorRow.hidden = ACTIVE_STYLE === 'chicago';
+      elCitationLocator.value = existingCit.locator || '';
+      elCitationAuthorCheck.checked = Boolean(existingCit.authorInSentence);
+
+      if (state.sources.length > 0) {
+        elCitationReuseBar.hidden = false;
+        elCitationExistingSelect.innerHTML = '';
+        var newOpt = document.createElement('option');
+        newOpt.value = '__new__';
+        newOpt.textContent = '+ Create a brand-new source';
+        elCitationExistingSelect.appendChild(newOpt);
+
+        for (var i = 0; i < state.sources.length; i++) {
+          var src = state.sources[i];
+          var opt = document.createElement('option');
+          opt.value = src.id;
+          opt.textContent = Citations.getSourceLabel(src);
+          elCitationExistingSelect.appendChild(opt);
+        }
+
+        if (linkedSource) {
+          elCitationExistingSelect.value = linkedSource.id;
+          citationModalContext.editingSourceId = linkedSource.id;
+          fillSourceInputs(linkedSource);
+        } else {
+          elCitationExistingSelect.value = '__new__';
+          citationModalContext.editingSourceId = '';
+          fillSourceInputs(null);
+        }
+      } else {
+        elCitationReuseBar.hidden = true;
+        citationModalContext.editingSourceId = '';
+        fillSourceInputs(null);
+      }
+    } else {
+      // Editing or adding a source directly from Works Cited / References / Bibliography page
+      var srcToEdit = findSourceById(citationModalContext.editingSourceId);
+      elCitationTitle.textContent = srcToEdit ? 'Edit Source' : 'Add Source to ' + STYLE_CFG.bibTitle;
+      elCitationSave.textContent = srcToEdit ? 'Save Changes' : 'Add Source';
+      elCitationReuseBar.hidden = true;
+      elCitationLocatorBox.hidden = true;
+      elCitationPreviewInTextRow.hidden = true;
+      elCitationLocator.value = '';
+      elCitationAuthorCheck.checked = false;
+      fillSourceInputs(srcToEdit);
+    }
+
+    updateCitationLivePreview();
+
+    if (typeof elCitationDialog.showModal === 'function') {
+      elCitationDialog.showModal();
+    }
+  }
+
+  if (elCitationDialog) {
+    for (var ti = 0; ti < elTypeTabs.length; ti++) {
+      (function (tab) {
+        tab.addEventListener('click', function () {
+          applySourceTypeUi(tab.getAttribute('data-source-type'));
+          updateCitationLivePreview();
+        });
+      })(elTypeTabs[ti]);
+    }
+
+    elCitationExistingSelect.addEventListener('change', function () {
+      var val = elCitationExistingSelect.value;
+      if (val === '__new__') {
+        citationModalContext.editingSourceId = '';
+        fillSourceInputs(null);
+      } else {
+        var found = findSourceById(val);
+        citationModalContext.editingSourceId = found ? found.id : '';
+        fillSourceInputs(found);
+      }
+      updateCitationLivePreview();
+    });
+
+    [
+      elSrcAuthorFirst,
+      elSrcAuthorLast,
+      elSrcTitle,
+      elSrcContainer,
+      elSrcPublisher,
+      elSrcYear,
+      elSrcCity,
+      elSrcUrl,
+      elCitationLocator
+    ].forEach(function (inp) {
+      inp.addEventListener('input', updateCitationLivePreview);
+    });
+    elCitationAuthorCheck.addEventListener('change', updateCitationLivePreview);
+
+    elCitationClose.addEventListener('click', closeCitationModal);
+    elCitationCancel.addEventListener('click', closeCitationModal);
+    elCitationDialog.addEventListener('click', function (e) {
+      if (e.target === elCitationDialog) {
+        closeCitationModal();
+      }
+    });
+
+    elCitationForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var draft = readDraftSourceFromModal();
+      if (!draft.title && !draft.authorLast && !draft.authorFirst) {
+        elCitationError.textContent = 'Please enter at least a title or author name for this source.';
+        elCitationError.hidden = false;
+        elSrcTitle.focus();
+        return;
+      }
+
+      var wasUnlocked = Citations.hasAnyCitationOrSource(state);
+      var savedSourceId = citationModalContext.editingSourceId;
+
+      if (savedSourceId) {
+        var existing = findSourceById(savedSourceId);
+        if (existing) {
+          existing.sourceType = draft.sourceType;
+          existing.authorFirst = draft.authorFirst;
+          existing.authorLast = draft.authorLast;
+          existing.title = draft.title;
+          existing.containerTitle = draft.containerTitle;
+          existing.publisher = draft.publisher;
+          existing.city = draft.city;
+          existing.year = draft.year;
+          existing.url = draft.url;
+        }
+      } else {
+        savedSourceId = makeId('src');
+        draft.id = savedSourceId;
+        state.sources.push(draft);
+      }
+
+      if (citationModalContext.mode === 'chunk') {
+        var bp = state.bodyParagraphs[citationModalContext.bodyIndex];
+        var ch = bp && bp.evidenceChunks[citationModalContext.chunkIndex];
+        if (ch) {
+          ch.citation = {
+            sourceId: savedSourceId,
+            locator: elCitationLocator.value.trim(),
+            authorInSentence: ACTIVE_STYLE === 'chicago' ? false : elCitationAuthorCheck.checked
+          };
+        }
+      } else if (citationModalContext.mode === 'counterargument') {
+        state.counterargument.citation = {
+          sourceId: savedSourceId,
+          locator: elCitationLocator.value.trim(),
+          authorInSentence: ACTIVE_STYLE === 'chicago' ? false : elCitationAuthorCheck.checked
+        };
+      }
+
+      saveState();
+      closeCitationModal();
+      render();
+
+      if (!wasUnlocked && !ENABLED_SECTIONS.worksCited && Citations.hasAnyCitationOrSource(state)) {
+        showToast('Citation added! Your ' + STYLE_CFG.bibGeneratorTitle + ' is now unlocked in the step bar.');
+      } else if (citationModalContext.mode === 'chunk' || citationModalContext.mode === 'counterargument') {
+        showToast('Intentional citation attached!');
+      } else {
+        showToast('Source saved to ' + STYLE_CFG.bibTitle + '.');
+      }
+    });
+  }
+
+  /* ========================================================================
      Persistence & Feedback Helpers
      ======================================================================== */
   function saveState() {
@@ -818,35 +1408,58 @@
     var pages = [
       {
         type: 'setup',
-        shortLabel: 'MLA Setup',
-        title: 'MLA Header & Setup'
-      },
-      {
-        type: 'intro',
-        shortLabel: 'Introduction',
-        title: 'Introduction Paragraph'
+        shortLabel: STYLE_CFG.setupShortLabel,
+        title: STYLE_CFG.setupTitle
       }
     ];
 
-    for (var i = 0; i < state.bodyParagraphs.length; i++) {
+    if (ENABLED_SECTIONS.hook || ENABLED_SECTIONS.context || ENABLED_SECTIONS.thesis) {
       pages.push({
-        type: 'body',
-        bodyIndex: i,
-        shortLabel: 'Body ' + (i + 1),
-        title: 'Body Paragraph ' + (i + 1)
+        type: 'intro',
+        shortLabel: 'Introduction',
+        title: 'Introduction Paragraph'
+      });
+    }
+
+    if (ENABLED_SECTIONS.body1 || ENABLED_SECTIONS.body2 || ENABLED_SECTIONS.body3) {
+      for (var i = 0; i < state.bodyParagraphs.length; i++) {
+        pages.push({
+          type: 'body',
+          bodyIndex: i,
+          shortLabel: 'Body ' + (i + 1),
+          title: 'Body Paragraph ' + (i + 1)
+        });
+      }
+    }
+
+    if (ENABLED_SECTIONS.counterargument) {
+      pages.push({
+        type: 'counterargument',
+        shortLabel: 'Counterargument',
+        title: 'Counterargument & Rebuttal'
+      });
+    }
+
+    if (ENABLED_SECTIONS.conclusion) {
+      pages.push({
+        type: 'conclusion',
+        shortLabel: 'Conclusion',
+        title: 'Conclusion Paragraph'
+      });
+    }
+
+    if (ENABLED_SECTIONS.worksCited || Citations.hasAnyCitationOrSource(state)) {
+      pages.push({
+        type: 'bibliography',
+        shortLabel: STYLE_CFG.bibShortLabel,
+        title: STYLE_CFG.bibGeneratorTitle
       });
     }
 
     pages.push({
-      type: 'conclusion',
-      shortLabel: 'Conclusion',
-      title: 'Conclusion Paragraph'
-    });
-
-    pages.push({
       type: 'final',
-      shortLabel: 'Final MLA Essay',
-      title: 'Live MLA Formatted Essay'
+      shortLabel: STYLE_CFG.finalShortLabel,
+      title: STYLE_CFG.finalTitle
     });
 
     pages.push({
@@ -883,15 +1496,22 @@
       }
       return false;
     }
+    if (page.type === 'counterargument') {
+      var ca = state.counterargument || {};
+      return Boolean((ca.counterclaim || '').trim() || (ca.rebuttal || '').trim() || (ca.tieBack || '').trim());
+    }
     if (page.type === 'conclusion') {
       var c = state.conclusion;
       return Boolean(c.restatedClaim.trim() || c.summaryOfBody.trim() || c.whyItMatters.trim());
     }
+    if (page.type === 'bibliography') {
+      return Array.isArray(state.sources) && state.sources.length > 0;
+    }
     if (page.type === 'final') {
-      return Export.countEssayWords(state) > 0;
+      return Export.countEssayWords(state, ACTIVE_STYLE, ENABLED_SECTIONS) > 0;
     }
     if (page.type === 'review') {
-      return Export.buildSelfAssessmentSummary(state).isComplete;
+      return Export.buildSelfAssessmentSummary(state, ACTIVE_STYLE, ENABLED_SECTIONS).isComplete;
     }
     return false;
   }
@@ -941,7 +1561,7 @@
     elProgressStepLabel.textContent =
       'Page ' + (currentIdx + 1) + ' of ' + total + ' \u00B7 ' + currentPage.title;
 
-    var wordCount = Export.countEssayWords(state);
+    var wordCount = Export.countEssayWords(state, ACTIVE_STYLE, ENABLED_SECTIONS);
     elWordCountBadge.textContent = wordCount + (wordCount === 1 ? ' word' : ' words');
 
     // Render clickable step pills
@@ -976,7 +1596,7 @@
   }
 
   function updateLiveBadgesWithoutRerender() {
-    var wordCount = Export.countEssayWords(state);
+    var wordCount = Export.countEssayWords(state, ACTIVE_STYLE, ENABLED_SECTIONS);
     elWordCountBadge.textContent = wordCount + (wordCount === 1 ? ' word' : ' words');
 
     var pages = getPages();
@@ -1054,20 +1674,54 @@
   }
 
   /* ========================================================================
-     Page 1: MLA Header & Setup
+     Page 1: Style-Aware Setup (MLA Header / APA Title Page / Chicago Title Page)
      ======================================================================== */
   function renderSetupPage(pages, currentIdx) {
     var s = state.setup;
-    var todayMla = Export.formatTodayMla();
+    var todayStr = Export.formatTodayForStyle(ACTIVE_STYLE);
     var lastName = Export.extractLastName(s.studentName);
     var headerPreview = (lastName || 'LastName') + ' 1';
+
+    var extraStyleFieldHtml = '';
+    var calloutHtml = '';
+
+    if (ACTIVE_STYLE === 'apa') {
+      extraStyleFieldHtml =
+        '<div class="field-group">' +
+          '<label class="field-label" for="setup-school">School / Affiliation</label>' +
+          '<input type="text" id="setup-school" class="input-text" ' +
+            'placeholder="e.g., Hosford Middle School" value="' + Export.escapeHtml(s.school) + '">' +
+        '</div>';
+      calloutHtml =
+        '<div class="info-callout">' +
+          '<strong>APA 7th-Edition Title Page:</strong> Your bold centered title, student name, school, course, instructor, and due date will appear automatically on a dedicated Title Page (Page 1), with your essay starting on Page 2.' +
+        '</div>';
+    } else if (ACTIVE_STYLE === 'chicago') {
+      extraStyleFieldHtml =
+        '<div class="field-group">' +
+          '<label class="field-label" for="setup-subtitle">Subtitle <span class="field-sublabel">(optional)</span></label>' +
+          '<input type="text" id="setup-subtitle" class="input-text" ' +
+            'placeholder="Optional subtitle below your main title" value="' + Export.escapeHtml(s.subtitle) + '">' +
+        '</div>';
+      calloutHtml =
+        '<div class="info-callout">' +
+          '<strong>Chicago 17th-Edition Format:</strong> Your title, subtitle, student name, course, instructor, and date will appear on a dedicated Title Page, with numbered superscript footnotes and a Bibliography generated automatically.' +
+        '</div>';
+    } else {
+      calloutHtml =
+        '<div class="info-callout">' +
+          '<strong>MLA Top-Right Page Header Preview:</strong> ' +
+          '<span id="mla-header-live-preview">' + Export.escapeHtml(headerPreview) + '</span> ' +
+          '&mdash; Your last name is added automatically to the top-right corner of your final essay.' +
+        '</div>';
+    }
 
     elPageContent.innerHTML =
       '<div class="page-header-bar">' +
         '<div>' +
-          '<span class="page-kicker">Page 1 \u00B7 Setup</span>' +
-          '<h2 class="page-title">MLA Header &amp; Setup</h2>' +
-          '<p class="page-description">Fill out your essay heading details. These automatically build your MLA header, title, and top-right page number.</p>' +
+          '<span class="page-kicker">Page 1 \u00B7 ' + Export.escapeHtml(STYLE_CFG.shortName) + ' Setup</span>' +
+          '<h2 class="page-title">' + Export.escapeHtml(STYLE_CFG.setupTitle) + '</h2>' +
+          '<p class="page-description">' + Export.escapeHtml(STYLE_CFG.setupDesc) + '</p>' +
         '</div>' +
       '</div>' +
 
@@ -1079,7 +1733,7 @@
               'placeholder="e.g., Jordan Alvarez" value="' + Export.escapeHtml(s.studentName) + '">' +
           '</div>' +
           '<div class="field-group">' +
-            '<label class="field-label" for="setup-teacher-name">Teacher Name</label>' +
+            '<label class="field-label" for="setup-teacher-name">' + (ACTIVE_STYLE === 'mla' ? 'Teacher Name' : 'Instructor Name') + '</label>' +
             '<input type="text" id="setup-teacher-name" class="input-text" ' +
               'placeholder="e.g., Ms. Rivera" value="' + Export.escapeHtml(s.teacherName) + '">' +
           '</div>' +
@@ -1087,16 +1741,16 @@
 
         '<div class="form-grid-2">' +
           '<div class="field-group">' +
-            '<label class="field-label" for="setup-class-period">Class / Period</label>' +
+            '<label class="field-label" for="setup-class-period">' + (ACTIVE_STYLE === 'mla' ? 'Class / Period' : 'Course / Period') + '</label>' +
             '<input type="text" id="setup-class-period" class="input-text" ' +
               'placeholder="e.g., Language Arts, Period 3" value="' + Export.escapeHtml(s.classPeriod) + '">' +
           '</div>' +
           '<div class="field-group">' +
-            '<label class="field-label" for="setup-date">Date <span class="field-sublabel">(MLA format: Day Month Year)</span></label>' +
+            '<label class="field-label" for="setup-date">Date <span class="field-sublabel">(' + Export.escapeHtml(STYLE_CFG.datePlaceholderHint) + ')</span></label>' +
             '<div class="date-input-row">' +
               '<input type="text" id="setup-date" class="input-text" ' +
-                'placeholder="e.g., ' + Export.escapeHtml(todayMla) + '" value="' + Export.escapeHtml(s.date) + '">' +
-              '<button type="button" class="btn btn-outline-teal btn-small" id="btn-fill-today" title="Insert today\'s date in MLA format">Today</button>' +
+                'placeholder="e.g., ' + Export.escapeHtml(todayStr) + '" value="' + Export.escapeHtml(s.date) + '">' +
+              '<button type="button" class="btn btn-outline-teal btn-small" id="btn-fill-today" title="Insert today\'s date">Today</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -1107,11 +1761,8 @@
             'placeholder="Give your essay a clear, interesting title (you can always change it later)" value="' + Export.escapeHtml(s.title) + '">' +
         '</div>' +
 
-        '<div class="info-callout">' +
-          '<strong>MLA Top-Right Page Header Preview:</strong> ' +
-          '<span id="mla-header-live-preview">' + Export.escapeHtml(headerPreview) + '</span> ' +
-          '&mdash; Your last name is added automatically to the top-right corner of your final essay.' +
-        '</div>' +
+        extraStyleFieldHtml +
+        calloutHtml +
       '</div>' +
 
       buildFooterNavHtml(pages, currentIdx);
@@ -1121,26 +1772,31 @@
       { id: 'setup-teacher-name', key: 'teacherName' },
       { id: 'setup-class-period', key: 'classPeriod' },
       { id: 'setup-date', key: 'date' },
-      { id: 'setup-title', key: 'title' }
+      { id: 'setup-title', key: 'title' },
+      { id: 'setup-school', key: 'school' },
+      { id: 'setup-subtitle', key: 'subtitle' }
     ];
 
     bindings.forEach(function (item) {
       var input = document.getElementById(item.id);
+      if (!input) return;
       input.addEventListener('input', function () {
         state.setup[item.key] = input.value;
         saveState();
         updateLiveBadgesWithoutRerender();
         if (item.key === 'studentName') {
           var livePreview = document.getElementById('mla-header-live-preview');
-          var ln = Export.extractLastName(input.value);
-          livePreview.textContent = (ln || 'LastName') + ' 1';
+          if (livePreview) {
+            var ln = Export.extractLastName(input.value);
+            livePreview.textContent = (ln || 'LastName') + ' 1';
+          }
         }
       });
     });
 
     document.getElementById('btn-fill-today').addEventListener('click', function () {
       var dateInput = document.getElementById('setup-date');
-      dateInput.value = Export.formatTodayMla();
+      dateInput.value = Export.formatTodayForStyle(ACTIVE_STYLE);
       state.setup.date = dateInput.value;
       saveState();
       updateLiveBadgesWithoutRerender();
@@ -1156,20 +1812,8 @@
   function renderIntroPage(pages, currentIdx) {
     var intro = state.intro;
 
-    elPageContent.innerHTML =
-      '<div class="page-header-bar">' +
-        '<div>' +
-          '<span class="page-kicker">Page 2 \u00B7 Introduction</span>' +
-          '<h2 class="page-title">Introduction Paragraph</h2>' +
-          '<p class="page-description">Build your opening paragraph in three clear parts. They will automatically combine into one smooth paragraph on the final page.</p>' +
-        '</div>' +
-        '<div class="page-header-actions">' +
-          buildVideoHelpButtonHtml('intro') +
-        '</div>' +
-      '</div>' +
-
-      '<div class="form-stack">' +
-        '<div class="field-group">' +
+    var hookFieldHtml = ENABLED_SECTIONS.hook
+      ? '<div class="field-group">' +
           '<div class="field-label-row">' +
             '<label class="field-label" for="intro-hook">Hook <span class="field-sublabel">(Describe the topic without naming it directly)</span></label>' +
             buildStemsButtonHtml('hook', 'intro-hook') +
@@ -1178,9 +1822,11 @@
             'placeholder="For example, start with \'Imagine...\' and describe the situation or big idea without naming the book, article, or topic yet.">' +
             Export.escapeHtml(intro.hook) +
           '</textarea>' +
-        '</div>' +
+        '</div>'
+      : '';
 
-        '<div class="field-group">' +
+    var contextFieldHtml = ENABLED_SECTIONS.context
+      ? '<div class="field-group">' +
           '<div class="field-label-row">' +
             '<label class="field-label" for="intro-context">Context</label>' +
             buildStemsButtonHtml('context', 'intro-context') +
@@ -1189,11 +1835,13 @@
             'placeholder="Introduce the topic, book, or article by explaining: \'This is what happens in...\' or \'This is what happens with...\'">' +
             Export.escapeHtml(intro.context) +
           '</textarea>' +
-        '</div>' +
+        '</div>'
+      : '';
 
-        '<div class="field-group">' +
+    var claimFieldHtml = ENABLED_SECTIONS.thesis
+      ? '<div class="field-group">' +
           '<div class="field-label-row">' +
-            '<label class="field-label" for="intro-claim">Claim Statement</label>' +
+            '<label class="field-label" for="intro-claim">Claim Statement / Thesis</label>' +
             buildStemsButtonHtml('claim', 'intro-claim') +
           '</div>' +
           '<p class="field-hint">State your main thesis or claim clearly &mdash; this is the big idea your body paragraphs will prove.</p>' +
@@ -1201,7 +1849,25 @@
             'placeholder="Write one strong, clear sentence stating your main claim or argument...">' +
             Export.escapeHtml(intro.claim) +
           '</textarea>' +
+        '</div>'
+      : '';
+
+    elPageContent.innerHTML =
+      '<div class="page-header-bar">' +
+        '<div>' +
+          '<span class="page-kicker">Page ' + (currentIdx + 1) + ' \u00B7 Introduction</span>' +
+          '<h2 class="page-title">Introduction Paragraph</h2>' +
+          '<p class="page-description">Build your opening paragraph in clear parts. They will automatically combine into one smooth paragraph on the final page.</p>' +
         '</div>' +
+        '<div class="page-header-actions">' +
+          buildVideoHelpButtonHtml('intro') +
+        '</div>' +
+      '</div>' +
+
+      '<div class="form-stack">' +
+        hookFieldHtml +
+        contextFieldHtml +
+        claimFieldHtml +
       '</div>' +
 
       buildFooterNavHtml(pages, currentIdx);
@@ -1212,6 +1878,7 @@
       { id: 'intro-claim', key: 'claim' }
     ].forEach(function (item) {
       var ta = document.getElementById(item.id);
+      if (!ta) return;
       ta.addEventListener('input', function () {
         state.intro[item.key] = ta.value;
         autoResizeTextarea(ta);
@@ -1235,11 +1902,67 @@
     var canDeleteBody = state.bodyParagraphs.length > 1;
     var canDeleteChunk = bp.evidenceChunks.length > 1;
 
+    function getChicagoNoteNumber(targetBpIdx, targetChIdx) {
+      var n = 0;
+      for (var bi = 0; bi < state.bodyParagraphs.length; bi++) {
+        var bChunks = state.bodyParagraphs[bi].evidenceChunks || [];
+        for (var ci = 0; ci < bChunks.length; ci++) {
+          var cObj = bChunks[ci].citation;
+          if (cObj && cObj.sourceId && findSourceById(cObj.sourceId)) {
+            n += 1;
+            if (bi === targetBpIdx && ci === targetChIdx) return n;
+          }
+        }
+      }
+      return 1;
+    }
+
     var chunksHtml = bp.evidenceChunks.map(function (chunk, chunkIdx) {
       var chunkNum = chunkIdx + 1;
       var removeChunkBtn = canDeleteChunk
         ? '<button type="button" class="btn btn-ghost-danger btn-remove-chunk" data-chunk-index="' + chunkIdx + '">Remove Chunk</button>'
         : '';
+
+      var cit = chunk.citation || {};
+      var linkedSource = cit.sourceId ? findSourceById(cit.sourceId) : null;
+      var citationBarHtml = '';
+
+      if (linkedSource) {
+        var previewLabel = '';
+        if (ACTIVE_STYLE === 'chicago') {
+          var fnNum = getChicagoNoteNumber(bodyIndex, chunkIdx);
+          previewLabel = 'Footnote ' + fnNum;
+        } else {
+          previewLabel = Citations.formatInTextCitation(linkedSource, cit, ACTIVE_STYLE) || STYLE_CFG.shortName + ' Cited';
+        }
+        var sourceSummary = Citations.getSourceLabel(linkedSource) + (cit.locator ? ' \u00B7 ' + cit.locator : '');
+
+        citationBarHtml =
+          '<div class="citation-chunk-bar has-citation">' +
+            '<div class="citation-chunk-info">' +
+              '<div class="citation-chunk-title">' +
+                '<span>' + (ACTIVE_STYLE === 'chicago' ? 'Footnote Attached:' : 'In-Text Citation Attached:') + '</span>' +
+                '<span class="citation-pill-preview">' + Export.escapeHtml(previewLabel) + '</span>' +
+              '</div>' +
+              '<span class="citation-chunk-sub">' + Export.escapeHtml(sourceSummary) + ' \u2014 Added automatically to your quote &amp; ' + Export.escapeHtml(STYLE_CFG.bibTitle) + '.</span>' +
+            '</div>' +
+            '<div class="citation-chunk-actions">' +
+              '<button type="button" class="btn btn-secondary btn-small btn-open-citation" data-chunk-index="' + chunkIdx + '">Edit Citation</button>' +
+              '<button type="button" class="btn btn-ghost-danger btn-remove-citation" data-chunk-index="' + chunkIdx + '">Remove</button>' +
+            '</div>' +
+          '</div>';
+      } else {
+        citationBarHtml =
+          '<div class="citation-chunk-bar">' +
+            '<div class="citation-chunk-info">' +
+              '<div class="citation-chunk-title">Intentional Citation (' + Export.escapeHtml(STYLE_CFG.shortName) + ')</div>' +
+              '<span class="citation-chunk-sub">Attach the source &amp; page number for this quote to auto-format ' + Export.escapeHtml(STYLE_CFG.inTextExample) + ' and unlock your ' + Export.escapeHtml(STYLE_CFG.bibGeneratorTitle) + '.</span>' +
+            '</div>' +
+            '<div class="citation-chunk-actions">' +
+              '<button type="button" class="btn btn-outline-teal btn-small btn-open-citation" data-chunk-index="' + chunkIdx + '">+ Cite This Quote</button>' +
+            '</div>' +
+          '</div>';
+      }
 
       return (
         '<div class="evidence-chunk-card" data-chunk-index="' + chunkIdx + '">' +
@@ -1257,10 +1980,12 @@
               buildStemsButtonHtml('quote', 'bp-quote-' + chunkIdx) +
             '</div>' +
             '<textarea id="bp-quote-' + chunkIdx + '" class="input-textarea is-compact" data-chunk-field="quote" data-chunk-index="' + chunkIdx + '" ' +
-              'placeholder="Introduce and include your quote or specific evidence from the text (don\'t forget quotation marks and the citation, e.g., (Author 42)).">' +
+              'placeholder="Introduce and include your quote or specific evidence from the text (use Cite This Quote below to attach your ' + Export.escapeHtml(STYLE_CFG.shortName) + ' citation automatically).">' +
               Export.escapeHtml(chunk.quote) +
             '</textarea>' +
           '</div>' +
+
+          citationBarHtml +
 
           '<div class="field-group">' +
             '<div class="field-label-row">' +
@@ -1426,11 +2151,21 @@
       })(removeChunkBtns[r]);
     }
 
+    function findBodyPageIndex(targetBodyIdx) {
+      var updatedPages = getPages();
+      for (var p = 0; p < updatedPages.length; p++) {
+        if (updatedPages[p].type === 'body' && updatedPages[p].bodyIndex === targetBodyIdx) {
+          return p;
+        }
+      }
+      return 1;
+    }
+
     // Wire "+ Add Another Body Paragraph"
     document.getElementById('btn-add-body').addEventListener('click', function () {
       state.bodyParagraphs.push(createEmptyBodyParagraph());
       var newBodyNumber = state.bodyParagraphs.length;
-      var newPageIndex = 2 + (state.bodyParagraphs.length - 1);
+      var newPageIndex = findBodyPageIndex(state.bodyParagraphs.length - 1);
       goToPage(newPageIndex, '#bp-topic');
       showToast('Added Body Paragraph ' + newBodyNumber + '!');
     });
@@ -1444,8 +2179,8 @@
         var hasText = isPageCompleted({ type: 'body', bodyIndex: bodyIndex });
         var doDeleteBody = function () {
           state.bodyParagraphs.splice(bodyIndex, 1);
-          var targetPage = bodyIndex > 0 ? 2 + (bodyIndex - 1) : 2;
-          goToPage(targetPage);
+          var targetBodyIdx = bodyIndex > 0 ? bodyIndex - 1 : 0;
+          goToPage(findBodyPageIndex(targetBodyIdx));
           showToast('Body Paragraph ' + bpNumber + ' deleted.');
         };
 
@@ -1466,6 +2201,170 @@
     autoResizeAllTextareas();
     wireVideoHelpButton();
     wireStemsButtons();
+
+    // Wire Intentional Citation buttons inside each Evidence Chunk
+    var openCiteBtns = elPageContent.querySelectorAll('.btn-open-citation');
+    for (var oc = 0; oc < openCiteBtns.length; oc++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var cIdx = parseInt(btn.getAttribute('data-chunk-index'), 10);
+          openCitationModal({
+            mode: 'chunk',
+            bodyIndex: bodyIndex,
+            chunkIndex: cIdx
+          });
+        });
+      })(openCiteBtns[oc]);
+    }
+
+    var removeCiteBtns = elPageContent.querySelectorAll('.btn-remove-citation');
+    for (var rc = 0; rc < removeCiteBtns.length; rc++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var cIdx = parseInt(btn.getAttribute('data-chunk-index'), 10);
+          if (bp.evidenceChunks[cIdx]) {
+            bp.evidenceChunks[cIdx].citation = { sourceId: '', locator: '', authorInSentence: false };
+            saveState();
+            render();
+            showToast('Citation detached from Evidence Chunk ' + (cIdx + 1) + '.');
+          }
+        });
+      })(removeCiteBtns[rc]);
+    }
+
+    wireFooterNav(currentIdx);
+  }
+
+  /* ========================================================================
+     Counterargument & Rebuttal Page (When Enabled by Teacher)
+     ======================================================================== */
+  function renderCounterargumentPage(pages, currentIdx) {
+    var ca = state.counterargument || {
+      counterclaim: '',
+      rebuttal: '',
+      citation: { sourceId: '', locator: '', authorInSentence: false },
+      tieBack: ''
+    };
+    state.counterargument = ca;
+
+    var cit = ca.citation || {};
+    var linkedSource = cit.sourceId ? findSourceById(cit.sourceId) : null;
+    var citationBarHtml = '';
+
+    if (linkedSource) {
+      var previewLabel = ACTIVE_STYLE === 'chicago'
+        ? 'Chicago Footnote'
+        : (Citations.formatInTextCitation(linkedSource, cit, ACTIVE_STYLE) || STYLE_CFG.shortName + ' Cited');
+      var sourceSummary = Citations.getSourceLabel(linkedSource) + (cit.locator ? ' \u00B7 ' + cit.locator : '');
+      citationBarHtml =
+        '<div class="citation-chunk-bar has-citation">' +
+          '<div class="citation-chunk-info">' +
+            '<div class="citation-chunk-title">' +
+              '<span>' + (ACTIVE_STYLE === 'chicago' ? 'Footnote Attached:' : 'In-Text Citation Attached:') + '</span>' +
+              '<span class="citation-pill-preview">' + Export.escapeHtml(previewLabel) + '</span>' +
+            '</div>' +
+            '<span class="citation-chunk-sub">' + Export.escapeHtml(sourceSummary) + ' \u2014 Added automatically to your rebuttal &amp; ' + Export.escapeHtml(STYLE_CFG.bibTitle) + '.</span>' +
+          '</div>' +
+          '<div class="citation-chunk-actions">' +
+            '<button type="button" class="btn btn-secondary btn-small" id="btn-ca-edit-citation">Edit Citation</button>' +
+            '<button type="button" class="btn btn-ghost-danger" id="btn-ca-remove-citation">Remove</button>' +
+          '</div>' +
+        '</div>';
+    } else {
+      citationBarHtml =
+        '<div class="citation-chunk-bar">' +
+          '<div class="citation-chunk-info">' +
+            '<div class="citation-chunk-title">Intentional Citation (' + Export.escapeHtml(STYLE_CFG.shortName) + ')</div>' +
+            '<span class="citation-chunk-sub">Using evidence in your rebuttal? Attach the source &amp; page number here.</span>' +
+          '</div>' +
+          '<div class="citation-chunk-actions">' +
+            '<button type="button" class="btn btn-outline-teal btn-small" id="btn-ca-edit-citation">+ Cite Rebuttal Evidence</button>' +
+          '</div>' +
+        '</div>';
+    }
+
+    elPageContent.innerHTML =
+      '<div class="page-header-bar">' +
+        '<div>' +
+          '<span class="page-kicker">Page ' + (currentIdx + 1) + ' \u00B7 Counterargument</span>' +
+          '<h2 class="page-title">Counterargument &amp; Rebuttal</h2>' +
+          '<p class="page-description">Strengthen your argument by fairly addressing an opposing viewpoint, then proving why your claim is still stronger.</p>' +
+        '</div>' +
+        '<div class="page-header-actions">' +
+          buildVideoHelpButtonHtml('body') +
+        '</div>' +
+      '</div>' +
+
+      '<div class="form-stack">' +
+        '<div class="field-group">' +
+          '<div class="field-label-row">' +
+            '<label class="field-label" for="ca-counterclaim">Counterclaim <span class="field-sublabel">(What might someone who disagrees say?)</span></label>' +
+            buildStemsButtonHtml('counterclaim', 'ca-counterclaim') +
+          '</div>' +
+          '<textarea id="ca-counterclaim" class="input-textarea" ' +
+            'placeholder="Introduce the strongest point from the other side fairly and respectfully...">' +
+            Export.escapeHtml(ca.counterclaim) +
+          '</textarea>' +
+        '</div>' +
+
+        '<div class="field-group">' +
+          '<div class="field-label-row">' +
+            '<label class="field-label" for="ca-rebuttal">Rebuttal &amp; Evidence <span class="field-sublabel">(Why is your claim still stronger?)</span></label>' +
+            buildStemsButtonHtml('rebuttal', 'ca-rebuttal') +
+          '</div>' +
+          '<textarea id="ca-rebuttal" class="input-textarea" ' +
+            'placeholder="Push back against the counterclaim using clear reasoning or text evidence...">' +
+            Export.escapeHtml(ca.rebuttal) +
+          '</textarea>' +
+        '</div>' +
+
+        citationBarHtml +
+
+        '<div class="field-group">' +
+          '<div class="field-label-row">' +
+            '<label class="field-label" for="ca-tieback">Tie-Back Sentence</label>' +
+            buildStemsButtonHtml('tieBack', 'ca-tieback') +
+          '</div>' +
+          '<textarea id="ca-tieback" class="input-textarea is-compact" ' +
+            'placeholder="Wrap up this paragraph by connecting back to your main thesis/claim...">' +
+            Export.escapeHtml(ca.tieBack) +
+          '</textarea>' +
+        '</div>' +
+      '</div>' +
+
+      buildFooterNavHtml(pages, currentIdx);
+
+    [
+      { id: 'ca-counterclaim', key: 'counterclaim' },
+      { id: 'ca-rebuttal', key: 'rebuttal' },
+      { id: 'ca-tieback', key: 'tieBack' }
+    ].forEach(function (item) {
+      var ta = document.getElementById(item.id);
+      ta.addEventListener('input', function () {
+        state.counterargument[item.key] = ta.value;
+        autoResizeTextarea(ta);
+        saveState();
+        updateLiveBadgesWithoutRerender();
+      });
+    });
+
+    document.getElementById('btn-ca-edit-citation').addEventListener('click', function () {
+      openCitationModal({ mode: 'counterargument' });
+    });
+
+    var btnCaRemove = document.getElementById('btn-ca-remove-citation');
+    if (btnCaRemove) {
+      btnCaRemove.addEventListener('click', function () {
+        state.counterargument.citation = { sourceId: '', locator: '', authorInSentence: false };
+        saveState();
+        render();
+        showToast('Citation detached from rebuttal.');
+      });
+    }
+
+    autoResizeAllTextareas();
+    wireVideoHelpButton();
+    wireStemsButtons();
     wireFooterNav(currentIdx);
   }
 
@@ -1476,18 +2375,20 @@
     var c = state.conclusion;
     var originalClaim = Export.cleanChunk(state.intro.claim);
 
-    var claimReferenceHtml = originalClaim
-      ? '<div class="claim-reference-box">' +
-          '<div class="claim-reference-label">Your Original Claim (from Page 2)</div>' +
-          '<p class="claim-reference-text">\u201C' + Export.escapeHtml(originalClaim) + '\u201D</p>' +
-        '</div>'
-      : '<div class="claim-reference-box">' +
-          '<div class="claim-reference-label">Your Original Claim (from Page 2)</div>' +
-          '<p class="claim-reference-empty">' +
-            '<span>You haven\u2019t written your Claim Statement on Page 2 yet.</span>' +
-            '<button type="button" class="btn-link-inline" id="btn-jump-claim">Go to Page 2</button>' +
-          '</p>' +
-        '</div>';
+    var claimReferenceHtml = !ENABLED_SECTIONS.thesis
+      ? ''
+      : (originalClaim
+          ? '<div class="claim-reference-box">' +
+              '<div class="claim-reference-label">Your Original Claim (from Page 2)</div>' +
+              '<p class="claim-reference-text">\u201C' + Export.escapeHtml(originalClaim) + '\u201D</p>' +
+            '</div>'
+          : '<div class="claim-reference-box">' +
+              '<div class="claim-reference-label">Your Original Claim (from Page 2)</div>' +
+              '<p class="claim-reference-empty">' +
+                '<span>You haven\u2019t written your Claim Statement on Page 2 yet.</span>' +
+                '<button type="button" class="btn-link-inline" id="btn-jump-claim">Go to Page 2</button>' +
+              '</p>' +
+            '</div>');
 
     elPageContent.innerHTML =
       '<div class="page-header-bar">' +
@@ -1569,11 +2470,154 @@
   }
 
   /* ========================================================================
-     Final MLA Essay Page: Live MLA Formatted Essay
+     Works Cited / References / Bibliography Generator Page
+     (Automatically unlocked when the student adds their first citation)
+     ======================================================================== */
+  function renderBibliographyPage(pages, currentIdx) {
+    var entries = Citations.buildBibliography(state, ACTIVE_STYLE);
+    var typeLabels = { book: 'Book', article: 'Article / Website', video: 'Video / Film' };
+
+    var sourceCardsHtml = entries.map(function (entry) {
+      var usage = Citations.countSourceUsage(state, entry.id);
+      var usageLabel = usage > 0
+        ? 'Cited in ' + usage + (usage === 1 ? ' quote' : ' quotes')
+        : 'Saved source (not linked to a quote yet)';
+
+      return (
+        '<div class="bib-source-card">' +
+          '<div class="bib-source-main">' +
+            '<div class="bib-source-meta">' +
+              '<span class="bib-source-type-tag">' + Export.escapeHtml(typeLabels[entry.source.sourceType] || 'Source') + '</span>' +
+              '<span class="bib-source-usage">' + Export.escapeHtml(usageLabel) + '</span>' +
+            '</div>' +
+            '<p class="bib-source-entry">' + entry.html + '</p>' +
+          '</div>' +
+          '<div class="bib-source-actions">' +
+            '<button type="button" class="btn btn-secondary btn-small btn-edit-source" data-source-id="' + Export.escapeHtml(entry.id) + '">Edit</button>' +
+            '<button type="button" class="btn btn-ghost-danger btn-delete-source" data-source-id="' + Export.escapeHtml(entry.id) + '">Delete</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    var previewTitleClass = ACTIVE_STYLE === 'apa' ? 'mla-title apa-title-bold' : 'mla-title';
+    var previewEntryClass = ACTIVE_STYLE === 'chicago' ? 'bib-entry bib-entry-chicago' : 'bib-entry';
+    var previewEntriesHtml = entries.length > 0
+      ? entries.map(function (entry) {
+          return '<p class="' + previewEntryClass + '">' + entry.html + '</p>';
+        }).join('')
+      : '<p class="mla-paragraph mla-placeholder">No sources added yet. Click "+ Add Source" above or cite a quote in your Body Paragraphs to build your alphabetized ' + Export.escapeHtml(STYLE_CFG.bibTitle) + ' automatically.</p>';
+
+    var sourceListSectionHtml = entries.length > 0
+      ? '<div class="bib-sources-list">' + sourceCardsHtml + '</div>'
+      : '<div class="empty-essay-banner"><p>No sources cited yet! Cite any quote in your Body Paragraphs or add a source directly here.</p></div>';
+
+    elPageContent.innerHTML =
+      '<div class="page-header-bar">' +
+        '<div>' +
+          '<span class="page-kicker">Page ' + (currentIdx + 1) + ' \u00B7 Source List Generator</span>' +
+          '<h2 class="page-title">' + Export.escapeHtml(STYLE_CFG.bibGeneratorTitle) + '</h2>' +
+          '<p class="page-description">' + Export.escapeHtml(STYLE_CFG.bibDesc) + '</p>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="mla-toolbar">' +
+        '<div class="mla-toolbar-actions">' +
+          '<button type="button" class="btn btn-primary" id="btn-bib-add-source">' + (entries.length > 0 ? '+ Add Another Source' : '+ Add First Source') + '</button>' +
+          '<button type="button" class="btn btn-secondary" id="btn-copy-bib">Copy ' + Export.escapeHtml(STYLE_CFG.bibTitle) + '</button>' +
+        '</div>' +
+        '<span class="word-count-badge">' +
+          entries.length + ' ' + (entries.length === 1 ? 'source' : 'sources') + ' \u00B7 Alphabetized' +
+        '</span>' +
+      '</div>' +
+
+      sourceListSectionHtml +
+
+      '<div class="mla-sheet-wrapper">' +
+        '<article class="mla-paper" aria-label="' + Export.escapeHtml(STYLE_CFG.bibTitle) + ' formatted preview">' +
+          '<h3 class="' + previewTitleClass + '">' + Export.escapeHtml(STYLE_CFG.bibTitle) + '</h3>' +
+          previewEntriesHtml +
+        '</article>' +
+      '</div>' +
+
+      buildFooterNavHtml(pages, currentIdx);
+
+    document.getElementById('btn-bib-add-source').addEventListener('click', function () {
+      openCitationModal({ mode: 'source', sourceId: '' });
+    });
+
+    var btnCopyBib = document.getElementById('btn-copy-bib');
+    btnCopyBib.addEventListener('click', async function () {
+      var result = await Export.copyBibliographyToClipboard(state, ACTIVE_STYLE);
+      if (result.ok) {
+        var orig = btnCopyBib.textContent;
+        btnCopyBib.textContent = '\u2713 Copied!';
+        showToast(STYLE_CFG.bibTitle + ' copied! Paste into Google Docs to keep italics and hanging indents.');
+        setTimeout(function () {
+          btnCopyBib.textContent = orig;
+        }, 2200);
+      } else {
+        showToast('Could not copy automatically. Try selecting the entries manually.');
+      }
+    });
+
+    var editBtns = elPageContent.querySelectorAll('.btn-edit-source');
+    for (var i = 0; i < editBtns.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          openCitationModal({ mode: 'source', sourceId: btn.getAttribute('data-source-id') });
+        });
+      })(editBtns[i]);
+    }
+
+    var deleteBtns = elPageContent.querySelectorAll('.btn-delete-source');
+    for (var j = 0; j < deleteBtns.length; j++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var srcId = btn.getAttribute('data-source-id');
+          var usage = Citations.countSourceUsage(state, srcId);
+          var doDelete = function () {
+            state.sources = state.sources.filter(function (s) {
+              return s.id !== srcId;
+            });
+            for (var bi = 0; bi < state.bodyParagraphs.length; bi++) {
+              var chunks = state.bodyParagraphs[bi].evidenceChunks || [];
+              for (var ci = 0; ci < chunks.length; ci++) {
+                if (chunks[ci].citation && chunks[ci].citation.sourceId === srcId) {
+                  chunks[ci].citation = { sourceId: '', locator: '', authorInSentence: false };
+                }
+              }
+            }
+            saveState();
+            render();
+            showToast('Source deleted from ' + STYLE_CFG.bibTitle + '.');
+          };
+
+          if (usage > 0) {
+            openConfirmModal({
+              title: 'Delete This Source?',
+              message:
+                'This source is currently linked to ' + usage + (usage === 1 ? ' quote' : ' quotes') +
+                ' in your body paragraphs. Deleting it will also remove those linked in-text citations.',
+              confirmText: 'Delete Source',
+              onConfirm: doDelete
+            });
+          } else {
+            doDelete();
+          }
+        });
+      })(deleteBtns[j]);
+    }
+
+    wireFooterNav(currentIdx);
+  }
+
+  /* ========================================================================
+     Final Essay Page: Live MLA / APA / Chicago Formatted Essay
      ======================================================================== */
   function renderFinalEssayPage(pages, currentIdx) {
-    var essay = Export.buildAssembledEssay(state);
-    var summary = Export.buildSelfAssessmentSummary(state);
+    var essay = Export.buildAssembledEssay(state, ACTIVE_STYLE, ENABLED_SECTIONS);
+    var summary = Export.buildSelfAssessmentSummary(state, ACTIVE_STYLE, ENABLED_SECTIONS);
     var hasBodyText = essay.nonEmptyParagraphs.length > 0;
 
     function fieldOrPlaceholder(val, placeholder) {
@@ -1581,13 +2625,9 @@
       return '<span class="mla-placeholder">' + Export.escapeHtml(placeholder) + '</span>';
     }
 
-    var runningHeaderText = essay.lastName
-      ? Export.escapeHtml(essay.lastName) + ' 1'
-      : '<span class="mla-placeholder">LastName</span> 1';
-
     var paragraphsHtml = hasBodyText
       ? essay.nonEmptyParagraphs.map(function (p) {
-          return '<p class="mla-paragraph">' + Export.escapeHtml(p.text) + '</p>';
+          return '<p class="mla-paragraph">' + p.html + '</p>';
         }).join('')
       : '<p class="mla-paragraph mla-placeholder">Your stitched essay paragraphs will appear here automatically as you fill in the Introduction, Body Paragraphs, and Conclusion pages.</p>';
 
@@ -1607,12 +2647,96 @@
             : '')
       : '<strong>Next Step &mdash; Review &amp; Rubric:</strong> Complete your Pre-Submission Checklist and 4-Level Proficiency Rubric on the next page to attach your self-evaluation summary when printing or saving as PDF.';
 
+    var paperSheetsHtml = '';
+
+    if (ACTIVE_STYLE === 'apa') {
+      paperSheetsHtml =
+        '<article class="mla-paper" aria-label="APA title page preview">' +
+          '<div class="mla-running-header">1</div>' +
+          '<div class="title-page-apa-block">' +
+            '<p class="title-page-line apa-title-bold">' + fieldOrPlaceholder(essay.title, 'Essay Title') + '</p>' +
+            '<p class="title-page-spacer">&nbsp;</p>' +
+            '<p class="title-page-line">' + fieldOrPlaceholder(essay.header.studentName, 'Student Name') + '</p>' +
+            '<p class="title-page-line">' + fieldOrPlaceholder(essay.header.school, 'Hosford Middle School') + '</p>' +
+            '<p class="title-page-line">' + fieldOrPlaceholder(essay.header.classPeriod, 'Course / Period') + '</p>' +
+            '<p class="title-page-line">' + fieldOrPlaceholder(essay.header.teacherName, 'Instructor Name') + '</p>' +
+            '<p class="title-page-line">' + fieldOrPlaceholder(essay.header.date, 'Due Date') + '</p>' +
+          '</div>' +
+        '</article>' +
+        '<div class="paper-page-divider"><span>Page 2 \u00B7 Essay Body</span></div>' +
+        '<article class="mla-paper" id="mla-paper" aria-label="APA formatted essay body preview">' +
+          '<div class="mla-running-header">2</div>' +
+          '<h3 class="mla-title apa-title-bold">' + fieldOrPlaceholder(essay.title, 'Essay Title') + '</h3>' +
+          paragraphsHtml +
+        '</article>';
+    } else if (ACTIVE_STYLE === 'chicago') {
+      var footnotesPreviewHtml = essay.footnotes.length > 0
+        ? '<div class="chicago-footnotes-block">' +
+            '<hr class="chicago-fn-rule">' +
+            essay.footnotes.map(function (fn) {
+              return '<p class="chicago-fn-item">' + fn.html + '</p>';
+            }).join('') +
+          '</div>'
+        : '';
+
+      paperSheetsHtml =
+        '<article class="mla-paper" aria-label="Chicago title page preview">' +
+          '<div class="title-page-chicago-top">' +
+            '<p class="chicago-title-main">' + fieldOrPlaceholder(essay.title, 'Essay Title') + '</p>' +
+            (essay.header.subtitle ? '<p class="title-page-line">' + Export.escapeHtml(essay.header.subtitle) + '</p>' : '') +
+          '</div>' +
+          '<div class="title-page-chicago-bottom">' +
+            '<p class="title-page-line">' + fieldOrPlaceholder(essay.header.studentName, 'Student Name') + '</p>' +
+            '<p class="title-page-line">' + fieldOrPlaceholder(essay.header.classPeriod, 'Course / Period') + '</p>' +
+            '<p class="title-page-line">' + fieldOrPlaceholder(essay.header.teacherName, 'Instructor Name') + '</p>' +
+            '<p class="title-page-line">' + fieldOrPlaceholder(essay.header.date, 'Date') + '</p>' +
+          '</div>' +
+        '</article>' +
+        '<div class="paper-page-divider"><span>Page 1 \u00B7 Essay Body &amp; Footnotes</span></div>' +
+        '<article class="mla-paper" id="mla-paper" aria-label="Chicago formatted essay body preview">' +
+          '<div class="mla-running-header">1</div>' +
+          paragraphsHtml +
+          footnotesPreviewHtml +
+        '</article>';
+    } else {
+      var runningHeaderText = essay.lastName
+        ? Export.escapeHtml(essay.lastName) + ' 1'
+        : '<span class="mla-placeholder">LastName</span> 1';
+
+      paperSheetsHtml =
+        '<article class="mla-paper" id="mla-paper" aria-label="MLA formatted essay preview">' +
+          '<div class="mla-running-header">' + runningHeaderText + '</div>' +
+          '<div class="mla-heading-block">' +
+            '<p class="mla-heading-line">' + fieldOrPlaceholder(essay.header.studentName, 'Student Name') + '</p>' +
+            '<p class="mla-heading-line">' + fieldOrPlaceholder(essay.header.teacherName, 'Teacher Name') + '</p>' +
+            '<p class="mla-heading-line">' + fieldOrPlaceholder(essay.header.classPeriod, 'Class / Period') + '</p>' +
+            '<p class="mla-heading-line">' + fieldOrPlaceholder(essay.header.date, 'Date') + '</p>' +
+          '</div>' +
+          '<h3 class="mla-title">' + fieldOrPlaceholder(essay.title, 'Essay Title') + '</h3>' +
+          paragraphsHtml +
+        '</article>';
+    }
+
+    // Automatically attach Works Cited / References / Bibliography sheet when sources exist
+    if (essay.bibliography.length > 0) {
+      var bibTitleCls = ACTIVE_STYLE === 'apa' ? 'mla-title apa-title-bold' : 'mla-title';
+      var bibEntryCls = ACTIVE_STYLE === 'chicago' ? 'bib-entry bib-entry-chicago' : 'bib-entry';
+      paperSheetsHtml +=
+        '<div class="paper-page-divider"><span>' + Export.escapeHtml(STYLE_CFG.bibTitle) + ' Page</span></div>' +
+        '<article class="mla-paper" aria-label="' + Export.escapeHtml(STYLE_CFG.bibTitle) + ' preview">' +
+          '<h3 class="' + bibTitleCls + '">' + Export.escapeHtml(STYLE_CFG.bibTitle) + '</h3>' +
+          essay.bibliography.map(function (b) {
+            return '<p class="' + bibEntryCls + '">' + b.html + '</p>';
+          }).join('') +
+        '</article>';
+    }
+
     elPageContent.innerHTML =
       '<div class="page-header-bar">' +
         '<div>' +
-          '<span class="page-kicker">Page ' + (currentIdx + 1) + ' \u00B7 MLA Preview &amp; Export</span>' +
-          '<h2 class="page-title">Live MLA Formatted Essay</h2>' +
-          '<p class="page-description">Every chunked box has been automatically stitched into complete, properly indented MLA paragraphs.</p>' +
+          '<span class="page-kicker">Page ' + (currentIdx + 1) + ' \u00B7 ' + Export.escapeHtml(STYLE_CFG.shortName) + ' Preview &amp; Export</span>' +
+          '<h2 class="page-title">' + Export.escapeHtml(STYLE_CFG.finalTitle) + '</h2>' +
+          '<p class="page-description">' + Export.escapeHtml(STYLE_CFG.finalDesc) + '</p>' +
         '</div>' +
       '</div>' +
 
@@ -1625,6 +2749,7 @@
         '<span class="word-count-badge">' +
           essay.nonEmptyParagraphs.length + ' ' + (essay.nonEmptyParagraphs.length === 1 ? 'paragraph' : 'paragraphs') +
           ' \u00B7 ' + essay.wordCount + ' ' + (essay.wordCount === 1 ? 'word' : 'words') +
+          (essay.bibliography.length > 0 ? ' \u00B7 ' + essay.bibliography.length + ' ' + (essay.bibliography.length === 1 ? 'source' : 'sources') : '') +
         '</span>' +
       '</div>' +
 
@@ -1633,23 +2758,13 @@
       '</div>' +
 
       '<p class="mla-tip">' +
-        '<strong>Google Docs Tip:</strong> Click <em>Copy Essay to Clipboard</em> and press <strong>Ctrl+V</strong> (or <strong>Cmd+V</strong>) in Google Docs to keep paragraph breaks and MLA spacing. For PDF export, choose <em>Save as PDF</em> and uncheck browser <em>Headers and footers</em>.' +
+        '<strong>Google Docs Tip:</strong> Click <em>Copy Essay to Clipboard</em> and press <strong>Ctrl+V</strong> (or <strong>Cmd+V</strong>) in Google Docs to keep paragraph breaks, ' + Export.escapeHtml(STYLE_CFG.shortName) + ' spacing, and ' + Export.escapeHtml(STYLE_CFG.bibTitle) + ' hanging indents. For PDF export, choose <em>Save as PDF</em> and uncheck browser <em>Headers and footers</em>.' +
       '</p>' +
 
       emptyBannerHtml +
 
       '<div class="mla-sheet-wrapper">' +
-        '<article class="mla-paper" id="mla-paper" aria-label="MLA formatted essay preview">' +
-          '<div class="mla-running-header">' + runningHeaderText + '</div>' +
-          '<div class="mla-heading-block">' +
-            '<p class="mla-heading-line">' + fieldOrPlaceholder(essay.header.studentName, 'Student Name') + '</p>' +
-            '<p class="mla-heading-line">' + fieldOrPlaceholder(essay.header.teacherName, 'Teacher Name') + '</p>' +
-            '<p class="mla-heading-line">' + fieldOrPlaceholder(essay.header.classPeriod, 'Class / Period') + '</p>' +
-            '<p class="mla-heading-line">' + fieldOrPlaceholder(essay.header.date, 'Date') + '</p>' +
-          '</div>' +
-          '<h3 class="mla-title">' + fieldOrPlaceholder(essay.title, 'Essay Title') + '</h3>' +
-          paragraphsHtml +
-        '</article>' +
+        paperSheetsHtml +
       '</div>' +
 
       buildFooterNavHtml(pages, currentIdx);
@@ -1667,7 +2782,7 @@
 
     var btnCopy = document.getElementById('btn-copy-essay');
     btnCopy.addEventListener('click', async function () {
-      var result = await Export.copyEssayToClipboard(state);
+      var result = await Export.copyEssayToClipboard(state, ACTIVE_STYLE, ENABLED_SECTIONS);
       if (result.ok) {
         var originalLabel = btnCopy.textContent;
         btnCopy.textContent = '\u2713 Copied to Clipboard!';
@@ -1684,10 +2799,10 @@
 
     var btnPrint = document.getElementById('btn-print-essay');
     btnPrint.addEventListener('click', function () {
-      Export.printEssay(state);
+      Export.printEssay(state, { styleId: ACTIVE_STYLE, enabledSections: ENABLED_SECTIONS });
     });
 
-    Export.preparePrintBundle(state);
+    Export.preparePrintBundle(state, { styleId: ACTIVE_STYLE, enabledSections: ENABLED_SECTIONS });
     wireFooterNav(currentIdx);
   }
 
@@ -1749,7 +2864,8 @@
   }
 
   function renderReviewRubricPage(pages, currentIdx) {
-    var summary = Export.buildSelfAssessmentSummary(state);
+    var summary = Export.buildSelfAssessmentSummary(state, ACTIVE_STYLE, ENABLED_SECTIONS);
+    var rubricTraits = Export.getRubricTraits(ACTIVE_STYLE);
 
     var checklistHtml = summary.checklistItems
       .map(function (item) {
@@ -1773,7 +2889,7 @@
       );
     }).join('');
 
-    var rubricRowsHtml = Export.RUBRIC_TRAITS.map(function (trait) {
+    var rubricRowsHtml = rubricTraits.map(function (trait) {
       var selectedCode = state.review.rubric[trait.id] || '';
       var cellsHtml = Export.PROFICIENCY_LEVELS.map(function (lv) {
         var isSelected = selectedCode === lv.code;
@@ -1810,7 +2926,7 @@
         '<div>' +
           '<span class="page-kicker">Final Step \u00B7 Student Self-Assessment</span>' +
           '<h2 class="page-title">Review &amp; Self-Assessment Rubric</h2>' +
-          '<p class="page-description">Check your essay against the pre-submission checklist and click a proficiency level for each Trait of Writing. Your self-assessment summary is automatically included when you Print or Save as PDF.</p>' +
+          '<p class="page-description">Check your ' + Export.escapeHtml(STYLE_CFG.shortName) + ' essay against the pre-submission checklist and click a proficiency level for each Trait of Writing. Your self-assessment summary is automatically included when you Print or Save as PDF.</p>' +
         '</div>' +
       '</div>' +
 
@@ -1819,7 +2935,7 @@
         '<div class="review-section-header">' +
           '<div>' +
             '<h3 class="review-section-title" id="checklist-heading">1. Pre-Submission Student Checklist</h3>' +
-            '<p class="review-section-sub">Check off each item once you have verified it in your MLA essay.</p>' +
+            '<p class="review-section-sub">Check off each item once you have verified it in your ' + Export.escapeHtml(STYLE_CFG.shortName) + ' essay.</p>' +
           '</div>' +
           '<span class="word-count-badge' + (summary.checklistChecked === summary.checklistTotal ? ' is-complete' : '') + '" id="checklist-counter-badge">' +
             summary.checklistChecked + ' of ' + summary.checklistTotal + ' complete' +
@@ -1857,7 +2973,7 @@
         '<div class="self-eval-summary-header">' +
           '<div>' +
             '<h3 class="review-section-title" id="summary-heading">3. Your Self-Evaluation Summary</h3>' +
-            '<p class="review-section-sub">This summary will print neatly on a separate page right after your MLA essay.</p>' +
+            '<p class="review-section-sub">This summary will print neatly on a separate page right after your ' + Export.escapeHtml(STYLE_CFG.shortName) + ' essay.</p>' +
           '</div>' +
           '<div class="mla-toolbar-actions">' +
             '<button type="button" class="btn btn-primary" id="btn-print-with-assessment">Print / Save Essay + Self-Assessment (PDF)</button>' +
@@ -1872,7 +2988,7 @@
       buildFooterNavHtml(pages, currentIdx);
 
     function refreshSummaryInPlace() {
-      var updated = Export.buildSelfAssessmentSummary(state);
+      var updated = Export.buildSelfAssessmentSummary(state, ACTIVE_STYLE, ENABLED_SECTIONS);
       var checklistBadge = document.getElementById('checklist-counter-badge');
       checklistBadge.textContent = updated.checklistChecked + ' of ' + updated.checklistTotal + ' complete';
       checklistBadge.classList.toggle('is-complete', updated.checklistChecked === updated.checklistTotal);
@@ -1882,11 +2998,11 @@
       rubricBadge.classList.toggle('is-complete', updated.ratedCount === updated.rubricTotal);
 
       document.getElementById('self-eval-summary-body').innerHTML = buildSelfEvalSummaryInnerHtml(updated);
-      Export.preparePrintBundle(state, { includeAssessment: true });
+      Export.preparePrintBundle(state, { styleId: ACTIVE_STYLE, enabledSections: ENABLED_SECTIONS, includeAssessment: true });
       updateLiveBadgesWithoutRerender();
     }
 
-    Export.preparePrintBundle(state, { includeAssessment: true });
+    Export.preparePrintBundle(state, { styleId: ACTIVE_STYLE, enabledSections: ENABLED_SECTIONS, includeAssessment: true });
 
     // Wire interactive checklist checkboxes
     var checkboxes = elPageContent.querySelectorAll('.checklist-checkbox');
@@ -1918,7 +3034,6 @@
           var nextCode = current === levelCode ? '' : levelCode;
           state.review.rubric[traitId] = nextCode;
 
-          // Update row button highlight states in-place
           var rowBtns = elPageContent.querySelectorAll('.rubric-cell-btn[data-trait-id="' + traitId + '"]');
           for (var k = 0; k < rowBtns.length; k++) {
             var rb = rowBtns[k];
@@ -1946,13 +3061,13 @@
 
     // Wire Print Essay + Self-Assessment button
     document.getElementById('btn-print-with-assessment').addEventListener('click', function () {
-      Export.printEssay(state, { includeAssessment: true });
+      Export.printEssay(state, { styleId: ACTIVE_STYLE, enabledSections: ENABLED_SECTIONS, includeAssessment: true });
     });
 
     // Wire Copy Essay button
     var btnCopyReview = document.getElementById('btn-copy-essay-review');
     btnCopyReview.addEventListener('click', async function () {
-      var result = await Export.copyEssayToClipboard(state);
+      var result = await Export.copyEssayToClipboard(state, ACTIVE_STYLE, ENABLED_SECTIONS);
       if (result.ok) {
         var orig = btnCopyReview.textContent;
         btnCopyReview.textContent = '\u2713 Copied to Clipboard!';
@@ -1971,14 +3086,280 @@
   }
 
   /* ========================================================================
+     Student Mode: Pinned Assignment Banner & Local .json Backup Controls
+     ======================================================================== */
+  function initAssignmentBanner() {
+    var banner = document.getElementById('assignment-banner');
+    var titleEl = document.getElementById('assignment-banner-title');
+    var instrEl = document.getElementById('assignment-banner-instructions');
+    var toggleBtn = document.getElementById('btn-toggle-assignment-banner');
+    if (!banner) return;
+
+    var hasTitle = Boolean(ASSIGNMENT.title);
+    var hasInstructions = Boolean(ASSIGNMENT.instructions);
+    if (!hasTitle && !hasInstructions) {
+      banner.hidden = true;
+      return;
+    }
+
+    banner.hidden = false;
+    titleEl.textContent = ASSIGNMENT.title || (STYLE_CFG.shortName + ' Essay Assignment');
+    if (hasInstructions) {
+      instrEl.textContent = ASSIGNMENT.instructions;
+      instrEl.hidden = false;
+      toggleBtn.hidden = false;
+      toggleBtn.addEventListener('click', function () {
+        var nowHidden = !instrEl.hidden;
+        instrEl.hidden = nowHidden;
+        toggleBtn.setAttribute('aria-expanded', nowHidden ? 'false' : 'true');
+        toggleBtn.textContent = nowHidden ? 'Show Instructions' : 'Hide Instructions';
+      });
+    } else {
+      instrEl.hidden = true;
+      toggleBtn.hidden = true;
+    }
+  }
+
+  function initJsonBackupControls() {
+    var btnExportJson = document.getElementById('btn-export-json');
+    var btnImportJson = document.getElementById('btn-import-json');
+    var fileInput = document.getElementById('json-import-input');
+
+    if (btnExportJson) {
+      btnExportJson.addEventListener('click', function () {
+        var backupPayload = {
+          app: 'Hosford Essay Builder',
+          format: ACTIVE_STYLE,
+          assignmentTitle: ASSIGNMENT.title || '',
+          exportedAt: new Date().toISOString(),
+          essay: state
+        };
+        var blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        var fileSlug = slugifyAssignmentKey(
+          (state.setup && state.setup.studentName ? state.setup.studentName + '-' : '') +
+          (ASSIGNMENT.title || state.setup.title || (ACTIVE_STYLE + '-essay'))
+        );
+        a.href = url;
+        a.download = fileSlug + '.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () {
+          URL.revokeObjectURL(url);
+        }, 1000);
+        showToast('Saved local .json backup! Keep this file to resume on any Chromebook.');
+      });
+    }
+
+    if (btnImportJson && fileInput) {
+      btnImportJson.addEventListener('click', function () {
+        fileInput.value = '';
+        fileInput.click();
+      });
+
+      fileInput.addEventListener('change', function () {
+        var file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+
+        var reader = new FileReader();
+        reader.onload = function () {
+          try {
+            var parsed = JSON.parse(String(reader.result || ''));
+            var rawEssay = (parsed && parsed.essay && typeof parsed.essay === 'object') ? parsed.essay : parsed;
+            if (!rawEssay || typeof rawEssay !== 'object' || (!rawEssay.setup && !rawEssay.intro && !rawEssay.bodyParagraphs)) {
+              showToast('That file does not look like a Hosford Essay Builder .json backup.');
+              return;
+            }
+
+            var applyLoaded = function () {
+              state = normalizeState(rawEssay);
+              saveState();
+              render();
+              showToast('Loaded your essay backup from .json!');
+            };
+
+            var existingWords = Export.countEssayWords(state, ACTIVE_STYLE, ENABLED_SECTIONS);
+            if (existingWords > 0) {
+              openConfirmModal({
+                title: 'Load Essay Backup?',
+                message: 'Loading this .json file will replace your current local draft for this assignment. Continue?',
+                confirmText: 'Yes, Load Backup',
+                onConfirm: applyLoaded
+              });
+            } else {
+              applyLoaded();
+            }
+          } catch (err) {
+            showToast('Could not read that .json file. Please check that it is a valid backup.');
+          }
+        };
+        reader.readAsText(file);
+      });
+    }
+  }
+
+  /* ========================================================================
+     Teacher Home Page Controller (Default when ?mode=student is NOT present)
+     ======================================================================== */
+  function initTeacherHomePage() {
+    var form = document.getElementById('teacher-builder-form');
+    var titleInput = document.getElementById('teacher-assignment-title');
+    var instructionsInput = document.getElementById('teacher-instructions');
+    var sectionsGrid = document.getElementById('teacher-sections-grid');
+    var errorEl = document.getElementById('teacher-builder-error');
+    var btnLoadDemo = document.getElementById('btn-load-demo');
+    var btnPreview = document.getElementById('btn-preview-student-link');
+    var generatedBox = document.getElementById('generated-link-box');
+    var generatedInput = document.getElementById('generated-link-input');
+    var btnCopyGenerated = document.getElementById('btn-copy-generated-link');
+    var btnOpenGenerated = document.getElementById('btn-open-generated-link');
+    var btnPresetClassic = document.getElementById('btn-preset-classic');
+    var btnPresetArg = document.getElementById('btn-preset-argument');
+    var btnPresetAll = document.getElementById('btn-preset-all');
+
+    if (!form) return;
+
+    function getCheckedSections() {
+      var map = {};
+      for (var i = 0; i < ALL_SECTION_KEYS.length; i++) {
+        map[ALL_SECTION_KEYS[i]] = false;
+      }
+      var boxes = sectionsGrid.querySelectorAll('input[type="checkbox"][name="section"]');
+      for (var b = 0; b < boxes.length; b++) {
+        map[boxes[b].value] = boxes[b].checked;
+      }
+      return map;
+    }
+
+    function applySectionPreset(keys) {
+      var lookup = {};
+      for (var i = 0; i < keys.length; i++) lookup[keys[i]] = true;
+      var boxes = sectionsGrid.querySelectorAll('input[type="checkbox"][name="section"]');
+      for (var b = 0; b < boxes.length; b++) {
+        boxes[b].checked = Boolean(lookup[boxes[b].value]);
+      }
+      errorEl.hidden = true;
+    }
+
+    if (btnPresetClassic) {
+      btnPresetClassic.addEventListener('click', function () {
+        applySectionPreset(['hook', 'context', 'thesis', 'body1', 'body2', 'body3', 'conclusion', 'worksCited']);
+      });
+    }
+    if (btnPresetArg) {
+      btnPresetArg.addEventListener('click', function () {
+        applySectionPreset(['hook', 'context', 'thesis', 'body1', 'body2', 'counterargument', 'conclusion', 'worksCited']);
+      });
+    }
+    if (btnPresetAll) {
+      btnPresetAll.addEventListener('click', function () {
+        applySectionPreset(ALL_SECTION_KEYS);
+      });
+    }
+
+    function buildValidatedLinkFromForm() {
+      errorEl.hidden = true;
+      var sections = getCheckedSections();
+      var anyChecked = false;
+      for (var i = 0; i < ALL_SECTION_KEYS.length; i++) {
+        if (sections[ALL_SECTION_KEYS[i]]) {
+          anyChecked = true;
+          break;
+        }
+      }
+      if (!anyChecked) {
+        errorEl.textContent = 'Please select at least one Required Writing Section for your students.';
+        errorEl.hidden = false;
+        return null;
+      }
+
+      var title = titleInput.value.trim();
+      var instructions = instructionsInput.value.trim();
+      if (!title) {
+        title = STYLE_CFG.shortName + ' Essay Assignment';
+      }
+
+      return buildStudentUrl({
+        title: title,
+        instructions: instructions,
+        sections: sections
+      });
+    }
+
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var studentUrl = buildValidatedLinkFromForm();
+      if (!studentUrl) return;
+
+      generatedInput.value = studentUrl;
+      btnOpenGenerated.href = studentUrl;
+      generatedBox.hidden = false;
+
+      var copyRes = await Export.copyPlainTextToClipboard(studentUrl);
+      if (copyRes.ok) {
+        showToast('Student link generated & copied to clipboard!');
+      } else {
+        showToast('Student link generated! Select and copy the URL below.');
+      }
+      generatedInput.focus();
+      generatedInput.select();
+    });
+
+    if (btnCopyGenerated) {
+      btnCopyGenerated.addEventListener('click', async function () {
+        if (!generatedInput.value) return;
+        var res = await Export.copyPlainTextToClipboard(generatedInput.value);
+        if (res.ok) {
+          showToast('Student link copied to clipboard!');
+        }
+      });
+    }
+
+    if (btnPreview) {
+      btnPreview.addEventListener('click', function () {
+        var studentUrl = buildValidatedLinkFromForm();
+        if (!studentUrl) return;
+        window.location.href = studentUrl;
+      });
+    }
+
+    if (btnLoadDemo) {
+      btnLoadDemo.addEventListener('click', function () {
+        var demoUrl = buildStudentUrl({
+          title: 'The Outsiders: What Makes a True Hero?',
+          instructions:
+            'Write a clear, evidence-based essay answering: Who is the truest hero in S. E. Hinton\'s The Outsiders\u2014Ponyboy, Johnny, or Dally? Include a hook without naming the book, strong context and claim, at least two cited quotes using the Intentional Citation tool, a thoughtful counterargument & rebuttal, and a conclusion explaining why heroism still matters today.',
+          sections: {
+            hook: true,
+            context: true,
+            thesis: true,
+            body1: true,
+            body2: true,
+            body3: true,
+            counterargument: true,
+            conclusion: true,
+            worksCited: true
+          }
+        });
+        window.location.href = demoUrl;
+      });
+    }
+  }
+
+  /* ========================================================================
      Master Render Loop & Browser Print Hook
      ======================================================================== */
   window.addEventListener('beforeprint', function () {
+    if (!IS_STUDENT_MODE) return;
     var pages = getPages();
     var activePage = pages[state.currentPageIndex];
     var onReviewPage = activePage && activePage.type === 'review';
     Export.preparePrintBundle(state, {
-      includeAssessment: onReviewPage || Export.buildSelfAssessmentSummary(state).hasAnyActivity
+      styleId: ACTIVE_STYLE,
+      enabledSections: ENABLED_SECTIONS,
+      includeAssessment: onReviewPage || Export.buildSelfAssessmentSummary(state, ACTIVE_STYLE, ENABLED_SECTIONS).hasAnyActivity
     });
   });
 
@@ -1994,7 +3375,10 @@
     var currentIdx = state.currentPageIndex;
     var page = pages[currentIdx];
 
-    elMainContainer.classList.toggle('is-wide', page.type === 'final' || page.type === 'review');
+    elMainContainer.classList.toggle(
+      'is-wide',
+      page.type === 'final' || page.type === 'review' || page.type === 'bibliography'
+    );
     updateProgressAndMeta();
 
     if (page.type === 'setup') {
@@ -2003,8 +3387,12 @@
       renderIntroPage(pages, currentIdx);
     } else if (page.type === 'body') {
       renderBodyPage(pages, currentIdx, page.bodyIndex);
+    } else if (page.type === 'counterargument') {
+      renderCounterargumentPage(pages, currentIdx);
     } else if (page.type === 'conclusion') {
       renderConclusionPage(pages, currentIdx);
+    } else if (page.type === 'bibliography') {
+      renderBibliographyPage(pages, currentIdx);
     } else if (page.type === 'final') {
       renderFinalEssayPage(pages, currentIdx);
     } else if (page.type === 'review') {
@@ -2012,6 +3400,12 @@
     }
   }
 
-  // Initial render
-  render();
+  // Entry Flow Switch: Teacher Home Page (default) vs. Distraction-Free Student View (?mode=student)
+  if (IS_STUDENT_MODE) {
+    initAssignmentBanner();
+    initJsonBackupControls();
+    render();
+  } else {
+    initTeacherHomePage();
+  }
 })();

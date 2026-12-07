@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hosford Essay Builder — APA Format</title>
+  <script>
+    (function () {
+      var p = new URLSearchParams(window.location.search);
+      document.documentElement.setAttribute('data-app-mode', p.get('mode') === 'student' ? 'student' : 'teacher');
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <script src="citations.js" defer></script>
+  <script src="export.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body data-essay-style="apa">
+  <a class="skip-link" href="#wizard-stage">Skip to essay editor</a>
+
+  <!-- Top Application Header -->
+  <header class="app-header" role="banner">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="36" height="36" rx="8" fill="#1F7A99" />
+            <path d="M18 7L10 11.5V18.5C10 23.8 13.4 27.9 18 29.5C22.6 27.9 26 23.8 26 18.5V11.5L18 7Z" fill="#061A22" stroke="#7CC9E8" stroke-width="1.75" />
+            <path d="M14 14.5L16 17.5L18 15.5L20 17.5L22 14.5V22.5H19.8V19.2L18 20.8L16.2 19.2V22.5H14V14.5Z" fill="#7CC9E8" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="app-title">Hosford Essay Builder</h1>
+          <p class="app-subtitle" id="app-subtitle">Hosford Middle School Writing Studio &middot; APA</p>
+        </div>
+      </div>
+
+      <!-- Format Switcher (Teacher Home Page Only) -->
+      <nav class="style-switcher teacher-only" aria-label="Essay citation format">
+        <a href="index.html" class="style-switch-btn">MLA</a>
+        <a href="apa.html" class="style-switch-btn is-active" aria-current="page">APA</a>
+        <a href="chicago.html" class="style-switch-btn">Chicago</a>
+      </nav>
+
+      <div class="header-actions">
+        <!-- Teacher-Only Header Controls -->
+        <button type="button" class="btn btn-header-subtle teacher-only" id="btn-video-settings" title="Customize YouTube help videos for each paragraph type">
+          Video Settings
+        </button>
+
+        <!-- Student-Only Header Controls -->
+        <div class="save-indicator student-only" id="save-indicator" role="status" aria-live="polite">
+          <span class="save-dot" aria-hidden="true"></span>
+          <span id="save-indicator-text">Auto-saved locally</span>
+        </div>
+        <button type="button" class="btn btn-header-subtle student-only" id="btn-export-json" title="Download a local .json backup of your essay">
+          Save .json
+        </button>
+        <button type="button" class="btn btn-header-subtle student-only" id="btn-import-json" title="Load a previously saved .json essay backup">
+          Load .json
+        </button>
+        <input type="file" id="json-import-input" accept=".json,application/json" hidden>
+        <button type="button" class="btn btn-clear-header student-only" id="btn-clear-essay">
+          Clear / Start New Essay
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       TEACHER HOME PAGE (Default when ?mode=student is NOT present)
+       ===================================================================== -->
+  <main id="teacher-home" class="teacher-home teacher-only">
+    <section class="teacher-hero">
+      <div class="teacher-hero-text">
+        <span class="page-kicker">Teacher Assignment Builder &middot; APA Format</span>
+        <h2 class="teacher-hero-title">Build a Distraction-Free Essay Link in Seconds</h2>
+        <p class="teacher-hero-desc">
+          Customize your essay prompt and required writing sections below, then copy one shareable student link for Google Classroom or Canvas. Zero accounts, zero database, and zero student PII ever stored externally.
+        </p>
+      </div>
+      <div class="teacher-hero-cta">
+        <button type="button" class="btn btn-outline-teal" id="btn-load-demo">
+          Load Sample Middle School Demo &rarr;
+        </button>
+      </div>
+    </section>
+
+    <section class="page-card teacher-builder-card" aria-labelledby="builder-heading">
+      <div class="page-header-bar">
+        <div>
+          <span class="page-kicker">Step 1 &middot; Configure Student Assignment</span>
+          <h3 class="page-title" id="builder-heading">Assignment Settings</h3>
+          <p class="page-description">Everything you choose here is encoded directly into your student link&mdash;no sign-in required.</p>
+        </div>
+      </div>
+
+      <form id="teacher-builder-form" class="form-stack" novalidate>
+        <div class="field-group">
+          <label class="field-label" for="teacher-assignment-title">Assignment Title</label>
+          <input type="text" id="teacher-assignment-title" class="input-text" placeholder="e.g., The Outsiders Essay: What Makes a True Hero?">
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="teacher-instructions">Custom Teacher Instructions / Essay Prompt</label>
+          <textarea id="teacher-instructions" class="input-textarea" placeholder="Write the essay prompt, required evidence count, or helpful reminders that will stay pinned at the top of your students' writing workspace..."></textarea>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label-row">
+            <span class="field-label">Required Writing Sections</span>
+            <div class="teacher-preset-row">
+              <button type="button" class="btn-stems-trigger" id="btn-preset-classic">5-Paragraph Classic</button>
+              <button type="button" class="btn-stems-trigger" id="btn-preset-argument">Argument + Counterargument</button>
+              <button type="button" class="btn-stems-trigger" id="btn-preset-all">Select All</button>
+            </div>
+          </div>
+          <p class="field-hint">Only the checked sections will appear in your students' distraction-free essay wizard.</p>
+
+          <div class="teacher-sections-grid" id="teacher-sections-grid">
+            <label class="section-toggle-card">
+              <input type="checkbox" name="section" value="hook" checked>
+              <span class="section-toggle-title">Hook</span>
+              <span class="section-toggle-sub">Intro opener without naming topic</span>
+            </label>
+            <label class="section-toggle-card">
+              <input type="checkbox" name="section" value="context" checked>
+              <span class="section-toggle-title">Context</span>
+              <span class="section-toggle-sub">Introduce book, article, or topic</span>
+            </label>
+            <label class="section-toggle-card">
+              <input type="checkbox" name="section" value="thesis" checked>
+              <span class="section-toggle-title">Thesis / Claim</span>
+              <span class="section-toggle-sub">Main argument statement</span>
+            </label>
+            <label class="section-toggle-card">
+              <input type="checkbox" name="section" value="body1" checked>
+              <span class="section-toggle-title">Body Paragraph 1</span>
+              <span class="section-toggle-sub">Chunked evidence &amp; analysis</span>
+            </label>
+            <label class="section-toggle-card">
+              <input type="checkbox" name="section" value="body2" checked>
+              <span class="section-toggle-title">Body Paragraph 2</span>
+              <span class="section-toggle-sub">Chunked evidence &amp; analysis</span>
+            </label>
+            <label class="section-toggle-card">
+              <input type="checkbox" name="section" value="body3" checked>
+              <span class="section-toggle-title">Body Paragraph 3</span>
+              <span class="section-toggle-sub">Chunked evidence &amp; analysis</span>
+            </label>
+            <label class="section-toggle-card">
+              <input type="checkbox" name="section" value="counterargument">
+              <span class="section-toggle-title">Counterargument</span>
+              <span class="section-toggle-sub">Opposing view + rebuttal page</span>
+            </label>
+            <label class="section-toggle-card">
+              <input type="checkbox" name="section" value="conclusion" checked>
+              <span class="section-toggle-title">Conclusion</span>
+              <span class="section-toggle-sub">Restated claim, recap &amp; mic drop</span>
+            </label>
+            <label class="section-toggle-card">
+              <input type="checkbox" name="section" value="worksCited" checked>
+              <span class="section-toggle-title">References</span>
+              <span class="section-toggle-sub">APA 7th source list generator</span>
+            </label>
+          </div>
+        </div>
+
+        <p class="settings-error" id="teacher-builder-error" role="alert" hidden></p>
+
+        <div class="teacher-actions-row">
+          <button type="submit" class="btn btn-primary" id="btn-generate-student-link">
+            Generate &amp; Copy Student Link
+          </button>
+          <button type="button" class="btn btn-secondary" id="btn-preview-student-link">
+            Open Student View Preview &rarr;
+          </button>
+        </div>
+
+        <div class="generated-link-box" id="generated-link-box" hidden>
+          <div class="generated-link-header">
+            <span class="citation-preview-label">Ready to Share (Google Classroom / Canvas / Clever)</span>
+            <span class="word-count-badge is-complete">Copied to clipboard</span>
+          </div>
+          <div class="generated-link-row">
+            <input type="text" id="generated-link-input" class="input-text" readonly aria-label="Generated student link">
+            <button type="button" class="btn btn-secondary btn-small" id="btn-copy-generated-link">Copy Link</button>
+            <a href="#" class="btn btn-primary btn-small" id="btn-open-generated-link">Open &#8599;</a>
+          </div>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <!-- Prominent Creator Credit Bar / Footer (Teacher Home Page Only — Hidden in Student View) -->
+  <footer id="creator-footer" class="creator-footer teacher-only" role="contentinfo">
+    <div class="creator-footer-inner">
+      <p class="creator-credit-line">
+        Created by <strong>Chris Bach</strong> &mdash;
+        <a href="https://failedstudent.com" target="_blank" rel="noopener noreferrer" class="creator-credit-link">FailedStudent.com</a>
+      </p>
+      <p class="creator-privacy-line">
+        Privacy-first classroom tool: zero backend database, zero logins, and zero student PII ever transmitted or stored externally.
+      </p>
+    </div>
+  </footer>
+
+  <!-- =====================================================================
+       DISTRACTION-FREE STUDENT VIEW (Active ONLY when ?mode=student)
+       ===================================================================== -->
+  <div id="student-workspace" class="student-workspace student-only">
+    <!-- Pinned Teacher Assignment Prompt Banner -->
+    <section class="assignment-banner" id="assignment-banner" aria-label="Teacher assignment instructions" hidden>
+      <div class="assignment-banner-inner">
+        <div class="assignment-banner-header">
+          <div class="assignment-banner-title-wrap">
+            <span class="assignment-banner-badge">Assigned Prompt</span>
+            <h2 class="assignment-banner-title" id="assignment-banner-title"></h2>
+          </div>
+          <button type="button" class="btn-stems-trigger" id="btn-toggle-assignment-banner" aria-expanded="true">
+            Hide Instructions
+          </button>
+        </div>
+        <p class="assignment-banner-instructions" id="assignment-banner-instructions"></p>
+      </div>
+    </section>
+
+    <!-- Wizard Progress Bar & Step Navigation -->
+    <section class="wizard-nav-bar" aria-label="Essay progress">
+      <div class="wizard-nav-inner">
+        <div class="progress-meta">
+          <span class="progress-step-label" id="progress-step-label">Page 1 of 8</span>
+          <span class="word-count-badge" id="word-count-badge">0 words</span>
+        </div>
+
+        <div class="progress-track" role="progressbar" id="progress-track" aria-valuemin="0" aria-valuemax="100" aria-valuenow="20" aria-label="Essay completion progress">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+
+        <nav class="step-pills" id="step-pills" aria-label="Essay pages"></nav>
+      </div>
+    </section>
+
+    <!-- Main Distraction-Free Writing Stage -->
+    <main class="main-container" id="wizard-stage" tabindex="-1">
+      <div id="page-content" class="page-card"></div>
+    </main>
+  </div>
+
+  <!-- Accessible Confirmation Modal -->
+  <dialog class="confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <div class="confirm-dialog-body">
+      <div class="confirm-icon" aria-hidden="true">!</div>
+      <h2 id="confirm-title" class="confirm-title">Confirm Action</h2>
+      <p id="confirm-message" class="confirm-message"></p>
+      <div class="confirm-actions">
+        <button type="button" class="btn btn-secondary" id="confirm-cancel">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirm-ok">Confirm</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Intentional Citation & Source Builder Modal -->
+  <dialog class="citation-dialog" id="citation-dialog" aria-labelledby="citation-dialog-title">
+    <form class="citation-dialog-form" id="citation-form" novalidate>
+      <div class="video-dialog-header">
+        <div>
+          <span class="video-dialog-kicker" id="citation-dialog-kicker">Intentional Citation Tool</span>
+          <h2 id="citation-dialog-title" class="video-dialog-title">Cite Your Evidence</h2>
+        </div>
+        <button type="button" class="video-close-btn" id="citation-dialog-close" aria-label="Close citation builder">&times;</button>
+      </div>
+
+      <div class="citation-dialog-body">
+        <div class="citation-reuse-bar" id="citation-reuse-bar" hidden>
+          <label class="field-label" for="citation-existing-source">Choose a Saved Source (or Create a New One)</label>
+          <select id="citation-existing-source" class="input-text"></select>
+        </div>
+
+        <div class="citation-source-fields" id="citation-source-fields">
+          <div class="citation-type-tabs" role="tablist" aria-label="Source type">
+            <button type="button" class="citation-type-tab is-active" data-source-type="book" role="tab" aria-selected="true">Book</button>
+            <button type="button" class="citation-type-tab" data-source-type="article" role="tab" aria-selected="false">Article / Website</button>
+            <button type="button" class="citation-type-tab" data-source-type="video" role="tab" aria-selected="false">Video / Film</button>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field-group">
+              <label class="field-label" for="src-author-first">Author First Name <span class="field-sublabel">(if known)</span></label>
+              <input type="text" id="src-author-first" class="input-text" placeholder="e.g., S. E.">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="src-author-last">Author Last Name <span class="field-sublabel">(if known)</span></label>
+              <input type="text" id="src-author-last" class="input-text" placeholder="e.g., Hinton">
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="src-title" id="src-title-label">Book Title</label>
+            <input type="text" id="src-title" class="input-text" placeholder="e.g., The Outsiders" required>
+          </div>
+
+          <div class="field-group" id="src-container-group" hidden>
+            <label class="field-label" for="src-container" id="src-container-label">Website or Publication Name</label>
+            <input type="text" id="src-container" class="input-text" placeholder="e.g., Newsela, Scholastic, or YouTube">
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field-group">
+              <label class="field-label" for="src-publisher" id="src-publisher-label">Publisher</label>
+              <input type="text" id="src-publisher" class="input-text" placeholder="e.g., Viking Press">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="src-year" id="src-year-label">Publication Year / Date</label>
+              <input type="text" id="src-year" class="input-text" placeholder="e.g., 1967 or 12 May 2024">
+            </div>
+          </div>
+
+          <div class="field-group" id="src-city-group">
+            <label class="field-label" for="src-city">Publication City <span class="field-sublabel">(optional, used in Chicago)</span></label>
+            <input type="text" id="src-city" class="input-text" placeholder="e.g., New York">
+          </div>
+
+          <div class="field-group" id="src-url-group" hidden>
+            <label class="field-label" for="src-url">Web Address / URL <span class="field-sublabel">(optional)</span></label>
+            <input type="url" id="src-url" class="input-text" placeholder="https://...">
+          </div>
+        </div>
+
+        <div class="citation-locator-box" id="citation-locator-box">
+          <div class="field-group">
+            <label class="field-label" for="citation-locator">Page #, Paragraph #, or Timestamp for THIS Quote</label>
+            <input type="text" id="citation-locator" class="input-text" placeholder="e.g., 42 or 42-43">
+          </div>
+
+          <label class="citation-checkbox-row" id="citation-author-in-sentence-row">
+            <input type="checkbox" id="citation-author-in-sentence">
+            <span>I already named the author in my sentence (e.g., <em>Hinton writes...</em>)</span>
+          </label>
+        </div>
+
+        <div class="citation-preview-card">
+          <div class="citation-preview-row" id="citation-preview-intext-row">
+            <span class="citation-preview-label" id="citation-preview-intext-label">In-Text Citation Preview</span>
+            <div class="citation-preview-value" id="citation-preview-intext">Fill in a title or author above...</div>
+          </div>
+          <div class="citation-preview-row">
+            <span class="citation-preview-label" id="citation-preview-bib-label">References Entry Preview</span>
+            <div class="citation-preview-bib" id="citation-preview-bib">Fill in a title or author above...</div>
+          </div>
+        </div>
+
+        <p class="settings-error" id="citation-form-error" role="alert" hidden></p>
+      </div>
+
+      <div class="settings-dialog-footer">
+        <span class="stems-footer-note" id="citation-footer-hint">Automatically unlocks your References generator.</span>
+        <div class="settings-dialog-footer-right">
+          <button type="button" class="btn btn-secondary btn-small" id="citation-dialog-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-small" id="citation-dialog-save">Save &amp; Attach Citation</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Distraction-Free Video Help Modal -->
+  <dialog class="video-dialog" id="video-dialog" aria-labelledby="video-dialog-title">
+    <div class="video-dialog-header">
+      <div>
+        <span class="video-dialog-kicker" id="video-dialog-kicker">Video Mini-Lesson</span>
+        <h2 id="video-dialog-title" class="video-dialog-title">Watch Video Help</h2>
+      </div>
+      <button type="button" class="video-close-btn" id="video-dialog-close" aria-label="Close video player">&times;</button>
+    </div>
+    <div class="video-dialog-body">
+      <div class="video-embed-frame" id="video-embed-frame">
+        <iframe
+          id="video-iframe"
+          title="Essay writing video lesson"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowfullscreen
+          referrerpolicy="strict-origin-when-cross-origin"
+        ></iframe>
+      </div>
+      <div class="video-empty-state" id="video-empty-state" hidden>
+        <p>No YouTube video is currently set for this paragraph type.</p>
+        <button type="button" class="btn btn-primary btn-small teacher-only" id="btn-empty-open-video-settings">Set Video Link</button>
+      </div>
+    </div>
+    <div class="video-dialog-footer">
+      <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-small" id="video-open-youtube">
+        Open on YouTube &#8599;
+      </a>
+      <div class="video-dialog-footer-right">
+        <button type="button" class="btn btn-outline-teal btn-small teacher-only" id="btn-modal-video-settings">
+          Teacher: Swap Video Links
+        </button>
+        <button type="button" class="btn btn-primary btn-small" id="video-dialog-done">
+          Back to Writing
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Teacher Video Settings Modal -->
+  <dialog class="settings-dialog" id="video-settings-dialog" aria-labelledby="video-settings-title">
+    <form class="settings-dialog-form" id="video-settings-form" novalidate>
+      <div class="video-dialog-header">
+        <div>
+          <span class="video-dialog-kicker">Teacher Customization</span>
+          <h2 id="video-settings-title" class="video-dialog-title">Paragraph Help Video Links</h2>
+        </div>
+        <button type="button" class="video-close-btn" id="video-settings-close" aria-label="Close video settings">&times;</button>
+      </div>
+      <div class="settings-dialog-body">
+        <p class="settings-intro">
+          Paste any YouTube link (or video ID) to replace the default mini-lesson video for each paragraph type. Changes save automatically in this browser and stay saved even when students start a new essay.
+        </p>
+
+        <div class="field-group">
+          <label class="field-label" for="video-url-intro">Introduction Paragraph Video</label>
+          <input type="url" id="video-url-intro" class="input-text" placeholder="https://www.youtube.com/watch?v=...">
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="video-url-body">Body Paragraphs Video</label>
+          <input type="url" id="video-url-body" class="input-text" placeholder="https://www.youtube.com/watch?v=...">
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="video-url-conclusion">Conclusion Paragraph Video</label>
+          <input type="url" id="video-url-conclusion" class="input-text" placeholder="https://www.youtube.com/watch?v=...">
+        </div>
+
+        <p class="settings-error" id="video-settings-error" role="alert" hidden></p>
+      </div>
+      <div class="settings-dialog-footer">
+        <button type="button" class="btn btn-secondary btn-small" id="btn-reset-videos">Reset to Defaults</button>
+        <div class="settings-dialog-footer-right">
+          <button type="button" class="btn btn-secondary btn-small" id="video-settings-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-small">Save Video Links</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Sentence Stems Popout Drawer -->
+  <dialog class="stems-popout" id="stems-popout" aria-labelledby="stems-popout-title">
+    <div class="video-dialog-header">
+      <div>
+        <span class="video-dialog-kicker" id="stems-popout-kicker">Sentence Stems</span>
+        <h2 id="stems-popout-title" class="video-dialog-title">Sentence Stems</h2>
+      </div>
+      <button type="button" class="video-close-btn" id="stems-popout-close" aria-label="Close sentence stems">&times;</button>
+    </div>
+    <div class="stems-popout-body">
+      <p class="stems-popout-tip" id="stems-popout-tip"></p>
+      <div class="stems-list" id="stems-list"></div>
+    </div>
+    <div class="stems-popout-footer">
+      <span class="stems-footer-note">Click any stem to insert it right into your writing box.</span>
+      <button type="button" class="btn btn-secondary btn-small" id="stems-popout-done">Close</button>
+    </div>
+  </dialog>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Dedicated Print / Save-as-PDF Bundle (Formatted Essay + Works Cited + Self-Assessment) -->
+  <div id="print-bundle" class="print-bundle" aria-hidden="true"></div>
+</body>
+</html>

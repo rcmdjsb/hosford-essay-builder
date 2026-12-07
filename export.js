@@ -1,18 +1,21 @@
 /* ==========================================================================
-   Hosford Essay Builder — Export, Rubric & MLA Formatting Engine (export.js)
-   Handles paragraph stitching, MLA preview data, self-assessment rubric data,
-   rich/plain clipboard copy for Google Docs, and MLA + Self-Assessment PDF print.
+   Hosford Essay Builder — Export, Rubric & Multi-Style Formatting (export.js)
+   Supports MLA (9th ed.), APA (7th ed.), and Chicago (17th ed. N&B).
+   Handles paragraph + intentional citation stitching, Works Cited / References /
+   Bibliography export, rich/plain clipboard copy for Google Docs, and PDF print.
    ========================================================================== */
 
 (function (global) {
   'use strict';
 
-  var MLA_MONTHS = [
+  var Citations = global.HosfordCitations;
+
+  var MONTHS = [
     'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'
   ];
 
-  var CHECKLIST_ITEMS = [
+  var BASE_CHECKLIST_ITEMS = [
     {
       id: 'hook',
       text: 'My hook describes the topic without naming it directly.'
@@ -47,7 +50,7 @@
     LEVEL_BY_CODE[PROFICIENCY_LEVELS[l].code] = PROFICIENCY_LEVELS[l];
   }
 
-  var RUBRIC_TRAITS = [
+  var BASE_RUBRIC_TRAITS = [
     {
       id: 'ideas',
       name: 'Ideas & Claim',
@@ -100,6 +103,38 @@
     }
   ];
 
+  function getChecklistItems(styleId, enabledSections) {
+    var cfg = Citations.getStyleConfig(styleId);
+    var sec = enabledSections || null;
+    return BASE_CHECKLIST_ITEMS.filter(function (item) {
+      if (!sec) return true;
+      if (item.id === 'hook') return Boolean(sec.hook);
+      if (item.id === 'context') return Boolean(sec.context || sec.thesis);
+      if (item.id === 'evidence') return Boolean(sec.body1 || sec.body2 || sec.body3 || sec.counterargument);
+      if (item.id === 'conclusion') return Boolean(sec.conclusion);
+      return true;
+    }).map(function (item) {
+      if (item.id === 'mla') {
+        return { id: item.id, text: cfg.checklistFinalItem };
+      }
+      return { id: item.id, text: item.text };
+    });
+  }
+
+  function getRubricTraits(styleId) {
+    var cfg = Citations.getStyleConfig(styleId);
+    return BASE_RUBRIC_TRAITS.map(function (trait) {
+      if (trait.id === 'conventions') {
+        return {
+          id: trait.id,
+          name: cfg.rubricConventionsTrait,
+          descriptors: cfg.rubricConventionsDescriptors
+        };
+      }
+      return trait;
+    });
+  }
+
   function escapeHtml(str) {
     return String(str || '')
       .replace(/&/g, '&amp;')
@@ -125,15 +160,31 @@
       .trim();
   }
 
-  function stitchParagraph(parts) {
-    var cleaned = [];
+  function stitchParagraphParts(parts) {
+    var htmlPieces = [];
+    var textPieces = [];
     for (var i = 0; i < parts.length; i++) {
-      var piece = cleanChunk(parts[i]);
-      if (piece) {
-        cleaned.push(piece);
+      var item = parts[i];
+      if (!item) continue;
+      if (typeof item === 'string') {
+        var c = cleanChunk(item);
+        if (c) {
+          htmlPieces.push(escapeHtml(c));
+          textPieces.push(c);
+        }
+      } else if (item.text) {
+        htmlPieces.push(item.html);
+        textPieces.push(item.text);
       }
     }
-    return cleaned.join(' ');
+    return {
+      html: htmlPieces.join(' '),
+      text: textPieces.join(' ')
+    };
+  }
+
+  function stitchParagraph(parts) {
+    return stitchParagraphParts(parts).text;
   }
 
   function extractLastName(studentName) {
@@ -145,7 +196,15 @@
 
   function formatTodayMla() {
     var now = new Date();
-    return now.getDate() + ' ' + MLA_MONTHS[now.getMonth()] + ' ' + now.getFullYear();
+    return now.getDate() + ' ' + MONTHS[now.getMonth()] + ' ' + now.getFullYear();
+  }
+
+  function formatTodayForStyle(styleId) {
+    var now = new Date();
+    if (styleId === 'apa' || styleId === 'chicago') {
+      return MONTHS[now.getMonth()] + ' ' + now.getDate() + ', ' + now.getFullYear();
+    }
+    return formatTodayMla();
   }
 
   function countWordsInText(text) {
@@ -155,63 +214,139 @@
   }
 
   /**
-   * Builds the complete stitched essay structure from application state.
+   * Builds the complete stitched essay structure, including intentional citations,
+   * optional Counterargument paragraph, Chicago footnotes, and alphabetized bibliography.
    */
-  function buildAssembledEssay(state) {
+  function buildAssembledEssay(state, styleId, enabledSections) {
+    var activeStyle = styleId || 'mla';
+    var sec = enabledSections || null;
     var setup = state.setup || {};
     var intro = state.intro || {};
     var bodyParagraphs = Array.isArray(state.bodyParagraphs) ? state.bodyParagraphs : [];
+    var counterarg = state.counterargument || {};
     var conclusion = state.conclusion || {};
+    var sources = Array.isArray(state.sources) ? state.sources : [];
+
+    var sourceById = {};
+    for (var s = 0; s < sources.length; s++) {
+      sourceById[sources[s].id] = sources[s];
+    }
 
     var header = {
       studentName: cleanChunk(setup.studentName),
       teacherName: cleanChunk(setup.teacherName),
       classPeriod: cleanChunk(setup.classPeriod),
-      date: cleanChunk(setup.date)
+      date: cleanChunk(setup.date),
+      school: cleanChunk(setup.school || 'Hosford Middle School'),
+      subtitle: cleanChunk(setup.subtitle)
     };
 
     var title = cleanChunk(setup.title);
     var lastName = extractLastName(header.studentName);
 
     var paragraphs = [];
+    var footnotes = [];
+    var seenChicagoSources = {};
+
+    function stitchTextWithOptionalCitation(rawText, citationObj) {
+      var textClean = cleanChunk(rawText);
+      if (!textClean) return null;
+      var sourceObj = citationObj && citationObj.sourceId ? sourceById[citationObj.sourceId] : null;
+      if (!sourceObj) return textClean;
+
+      var citationInfo = null;
+      if (activeStyle === 'chicago') {
+        var noteNumber = footnotes.length + 1;
+        var isSubsequent = Boolean(seenChicagoSources[sourceObj.id]);
+        seenChicagoSources[sourceObj.id] = true;
+        footnotes.push(
+          Citations.formatChicagoFootnote(sourceObj, citationObj.locator, noteNumber, isSubsequent)
+        );
+        citationInfo = { noteNumber: noteNumber };
+      } else {
+        citationInfo = {
+          inText: Citations.formatInTextCitation(sourceObj, citationObj, activeStyle)
+        };
+      }
+      return Citations.stitchQuoteWithCitation(textClean, citationInfo, activeStyle);
+    }
 
     // Introduction Paragraph
-    var introText = stitchParagraph([intro.hook, intro.context, intro.claim]);
-    paragraphs.push({
-      key: 'intro',
-      label: 'Introduction',
-      text: introText
-    });
-
-    // Body Paragraphs 1..N
-    for (var i = 0; i < bodyParagraphs.length; i++) {
-      var bp = bodyParagraphs[i] || {};
-      var pieces = [bp.topicSentence];
-      var chunks = Array.isArray(bp.evidenceChunks) ? bp.evidenceChunks : [];
-      for (var j = 0; j < chunks.length; j++) {
-        var ch = chunks[j] || {};
-        pieces.push(ch.quote, ch.summary, ch.explanation);
-      }
-      pieces.push(bp.concludingSentence);
-
+    if (!sec || sec.hook || sec.context || sec.thesis) {
+      var introParts = [];
+      if (!sec || sec.hook) introParts.push(intro.hook);
+      if (!sec || sec.context) introParts.push(intro.context);
+      if (!sec || sec.thesis) introParts.push(intro.claim);
+      var introStitched = stitchParagraphParts(introParts);
       paragraphs.push({
-        key: 'body-' + i,
-        label: 'Body Paragraph ' + (i + 1),
-        text: stitchParagraph(pieces)
+        key: 'intro',
+        label: 'Introduction',
+        text: introStitched.text,
+        html: introStitched.html
+      });
+    }
+
+    // Body Paragraphs 1..N (with intentional citation stitching)
+    if (!sec || sec.body1 || sec.body2 || sec.body3) {
+      for (var i = 0; i < bodyParagraphs.length; i++) {
+        var bp = bodyParagraphs[i] || {};
+        var pieces = [bp.topicSentence];
+        var chunks = Array.isArray(bp.evidenceChunks) ? bp.evidenceChunks : [];
+
+        for (var j = 0; j < chunks.length; j++) {
+          var ch = chunks[j] || {};
+          var quotePiece = stitchTextWithOptionalCitation(ch.quote, ch.citation);
+          if (quotePiece) pieces.push(quotePiece);
+          pieces.push(ch.summary, ch.explanation);
+        }
+
+        pieces.push(bp.concludingSentence);
+        var bpStitched = stitchParagraphParts(pieces);
+
+        paragraphs.push({
+          key: 'body-' + i,
+          label: 'Body Paragraph ' + (i + 1),
+          text: bpStitched.text,
+          html: bpStitched.html
+        });
+      }
+    }
+
+    // Counterargument & Rebuttal Paragraph (when enabled or populated)
+    var hasCounterText = Boolean(
+      cleanChunk(counterarg.counterclaim) ||
+      cleanChunk(counterarg.rebuttal) ||
+      cleanChunk(counterarg.tieBack)
+    );
+    if ((sec && sec.counterargument) || (!sec && hasCounterText)) {
+      var counterPieces = [
+        counterarg.counterclaim,
+        stitchTextWithOptionalCitation(counterarg.rebuttal, counterarg.citation),
+        counterarg.tieBack
+      ];
+      var counterStitched = stitchParagraphParts(counterPieces);
+      paragraphs.push({
+        key: 'counterargument',
+        label: 'Counterargument',
+        text: counterStitched.text,
+        html: counterStitched.html
       });
     }
 
     // Conclusion Paragraph
-    var conclusionText = stitchParagraph([
-      conclusion.restatedClaim,
-      conclusion.summaryOfBody,
-      conclusion.whyItMatters
-    ]);
-    paragraphs.push({
-      key: 'conclusion',
-      label: 'Conclusion',
-      text: conclusionText
-    });
+    if (!sec || sec.conclusion) {
+      var concStitched = stitchParagraphParts([
+        conclusion.restatedClaim,
+        conclusion.summaryOfBody,
+        conclusion.whyItMatters
+      ]);
+      paragraphs.push({
+        key: 'conclusion',
+        label: 'Conclusion',
+        text: concStitched.text,
+        html: concStitched.html
+      });
+    }
 
     var nonEmptyParagraphs = paragraphs.filter(function (p) {
       return p.text.length > 0;
@@ -222,32 +357,39 @@
       wordCount += countWordsInText(nonEmptyParagraphs[k].text);
     }
 
+    var bibliography = Citations.buildBibliography(state, activeStyle);
+
     return {
+      styleId: activeStyle,
       header: header,
       lastName: lastName,
       title: title,
       paragraphs: paragraphs,
       nonEmptyParagraphs: nonEmptyParagraphs,
+      footnotes: footnotes,
+      bibliography: bibliography,
       wordCount: wordCount
     };
   }
 
-  function countEssayWords(state) {
-    return buildAssembledEssay(state).wordCount;
+  function countEssayWords(state, styleId, enabledSections) {
+    return buildAssembledEssay(state, styleId, enabledSections).wordCount;
   }
 
   /**
    * Computes checklist and 4-level proficiency rubric summary metrics.
    */
-  function buildSelfAssessmentSummary(state) {
+  function buildSelfAssessmentSummary(state, styleId, enabledSections) {
     var review = (state && state.review) || {};
     var checklistState = review.checklist || {};
     var rubricState = review.rubric || {};
+    var checklistDefs = getChecklistItems(styleId, enabledSections);
+    var rubricDefs = getRubricTraits(styleId);
 
     var checklistItems = [];
     var checklistChecked = 0;
-    for (var i = 0; i < CHECKLIST_ITEMS.length; i++) {
-      var item = CHECKLIST_ITEMS[i];
+    for (var i = 0; i < checklistDefs.length; i++) {
+      var item = checklistDefs[i];
       var checked = Boolean(checklistState[item.id]);
       if (checked) checklistChecked += 1;
       checklistItems.push({
@@ -262,8 +404,8 @@
     var ratedCount = 0;
     var scoreSum = 0;
 
-    for (var t = 0; t < RUBRIC_TRAITS.length; t++) {
-      var trait = RUBRIC_TRAITS[t];
+    for (var t = 0; t < rubricDefs.length; t++) {
+      var trait = rubricDefs[t];
       var code = rubricState[trait.id] || '';
       var levelObj = LEVEL_BY_CODE[code] || null;
       if (levelObj) {
@@ -291,92 +433,255 @@
     return {
       checklistItems: checklistItems,
       checklistChecked: checklistChecked,
-      checklistTotal: CHECKLIST_ITEMS.length,
+      checklistTotal: checklistDefs.length,
       traits: traits,
       ratedCount: ratedCount,
-      rubricTotal: RUBRIC_TRAITS.length,
+      rubricTotal: rubricDefs.length,
       levelCounts: levelCounts,
       averageScore: averageScore,
       overallLevel: overallLevel,
       hasAnyActivity: checklistChecked > 0 || ratedCount > 0,
-      isComplete: checklistChecked === CHECKLIST_ITEMS.length && ratedCount === RUBRIC_TRAITS.length
+      isComplete: checklistChecked === checklistDefs.length && ratedCount === rubricDefs.length
     };
   }
 
   /**
    * Builds plain text with preserved paragraph breaks for universal pasting.
    */
-  function buildPlainText(state) {
-    var essay = buildAssembledEssay(state);
-    var lines = [];
+  function buildPlainText(state, styleId, enabledSections) {
+    var activeStyle = styleId || 'mla';
+    var cfg = Citations.getStyleConfig(activeStyle);
+    var essay = buildAssembledEssay(state, activeStyle, enabledSections);
+    var blocks = [];
 
-    var headerLines = [
-      essay.header.studentName,
-      essay.header.teacherName,
-      essay.header.classPeriod,
-      essay.header.date
-    ].filter(Boolean);
-
-    if (headerLines.length > 0) {
-      lines.push(headerLines.join('\n'));
-    }
-
-    if (essay.title) {
-      lines.push(essay.title);
+    if (activeStyle === 'apa') {
+      var apaTitleBlock = [
+        essay.title,
+        essay.header.studentName,
+        essay.header.school,
+        essay.header.classPeriod,
+        essay.header.teacherName,
+        essay.header.date
+      ].filter(Boolean);
+      if (apaTitleBlock.length) blocks.push(apaTitleBlock.join('\n'));
+      if (essay.title) blocks.push(essay.title);
+    } else if (activeStyle === 'chicago') {
+      var chiTitleBlock = [
+        essay.title,
+        essay.header.subtitle,
+        essay.header.studentName,
+        essay.header.classPeriod,
+        essay.header.teacherName,
+        essay.header.date
+      ].filter(Boolean);
+      if (chiTitleBlock.length) blocks.push(chiTitleBlock.join('\n'));
+    } else {
+      var headerLines = [
+        essay.header.studentName,
+        essay.header.teacherName,
+        essay.header.classPeriod,
+        essay.header.date
+      ].filter(Boolean);
+      if (headerLines.length) blocks.push(headerLines.join('\n'));
+      if (essay.title) blocks.push(essay.title);
     }
 
     for (var i = 0; i < essay.nonEmptyParagraphs.length; i++) {
-      lines.push('\t' + essay.nonEmptyParagraphs[i].text);
+      blocks.push('\t' + essay.nonEmptyParagraphs[i].text);
     }
 
-    return lines.join('\n\n');
+    if (activeStyle === 'chicago' && essay.footnotes.length > 0) {
+      var fnLines = ['Notes'].concat(
+        essay.footnotes.map(function (fn) {
+          return fn.text;
+        })
+      );
+      blocks.push(fnLines.join('\n'));
+    }
+
+    if (essay.bibliography.length > 0) {
+      var bibLines = [cfg.bibTitle].concat(
+        essay.bibliography.map(function (b) {
+          return b.text;
+        })
+      );
+      blocks.push(bibLines.join('\n'));
+    }
+
+    return blocks.join('\n\n');
   }
 
   /**
-   * Builds rich MLA HTML so pasting into Google Docs preserves Times New Roman
-   * 12pt, double-spacing, centered title, and 0.5-inch first-line indentation.
+   * Builds rich HTML for Google Docs pasting (Times New Roman 12pt, double-spaced,
+   * centered title, 0.5-inch first-line indents, and hanging-indent bibliography).
    */
-  function buildMlaClipboardHtml(state) {
-    var essay = buildAssembledEssay(state);
+  function buildClipboardHtml(state, styleId, enabledSections) {
+    var activeStyle = styleId || 'mla';
+    var cfg = Citations.getStyleConfig(activeStyle);
+    var essay = buildAssembledEssay(state, activeStyle, enabledSections);
     var baseStyle =
       "font-family: 'Times New Roman', Times, serif; font-size: 12pt; line-height: 2; color: #000000; margin: 0; padding: 0;";
 
     var parts = [];
     parts.push('<div style="' + baseStyle + '">');
 
-    var headerLines = [
-      essay.header.studentName,
-      essay.header.teacherName,
-      essay.header.classPeriod,
-      essay.header.date
-    ].filter(Boolean);
-
-    for (var h = 0; h < headerLines.length; h++) {
-      parts.push(
-        '<p style="' + baseStyle + ' text-align: left; text-indent: 0;">' +
-          escapeHtml(headerLines[h]) +
+    if (activeStyle === 'apa') {
+      if (essay.title) {
+        parts.push(
+          '<p style="' + baseStyle + ' text-align: center; font-weight: bold;">' +
+            escapeHtml(essay.title) +
           '</p>'
-      );
-    }
-
-    if (essay.title) {
-      parts.push(
-        '<p style="' + baseStyle + ' text-align: center; text-indent: 0; font-weight: normal;">' +
-          escapeHtml(essay.title) +
+        );
+      }
+      var apaMeta = [
+        essay.header.studentName,
+        essay.header.school,
+        essay.header.classPeriod,
+        essay.header.teacherName,
+        essay.header.date
+      ].filter(Boolean);
+      for (var am = 0; am < apaMeta.length; am++) {
+        parts.push(
+          '<p style="' + baseStyle + ' text-align: center;">' +
+            escapeHtml(apaMeta[am]) +
           '</p>'
-      );
+        );
+      }
+      parts.push('<p style="' + baseStyle + '">&nbsp;</p>');
+      if (essay.title) {
+        parts.push(
+          '<p style="' + baseStyle + ' text-align: center; font-weight: bold;">' +
+            escapeHtml(essay.title) +
+          '</p>'
+        );
+      }
+    } else if (activeStyle === 'chicago') {
+      if (essay.title) {
+        parts.push(
+          '<p style="' + baseStyle + ' text-align: center; font-weight: normal;">' +
+            escapeHtml(essay.title) +
+          '</p>'
+        );
+      }
+      if (essay.header.subtitle) {
+        parts.push(
+          '<p style="' + baseStyle + ' text-align: center; font-weight: normal;">' +
+            escapeHtml(essay.header.subtitle) +
+          '</p>'
+        );
+      }
+      var chiMeta = [
+        essay.header.studentName,
+        essay.header.classPeriod,
+        essay.header.teacherName,
+        essay.header.date
+      ].filter(Boolean);
+      for (var cm = 0; cm < chiMeta.length; cm++) {
+        parts.push(
+          '<p style="' + baseStyle + ' text-align: center;">' +
+            escapeHtml(chiMeta[cm]) +
+          '</p>'
+        );
+      }
+      parts.push('<p style="' + baseStyle + '">&nbsp;</p>');
+    } else {
+      var headerLines = [
+        essay.header.studentName,
+        essay.header.teacherName,
+        essay.header.classPeriod,
+        essay.header.date
+      ].filter(Boolean);
+
+      for (var h = 0; h < headerLines.length; h++) {
+        parts.push(
+          '<p style="' + baseStyle + ' text-align: left; text-indent: 0;">' +
+            escapeHtml(headerLines[h]) +
+          '</p>'
+        );
+      }
+
+      if (essay.title) {
+        parts.push(
+          '<p style="' + baseStyle + ' text-align: center; text-indent: 0; font-weight: normal;">' +
+            escapeHtml(essay.title) +
+          '</p>'
+        );
+      }
     }
 
     for (var i = 0; i < essay.nonEmptyParagraphs.length; i++) {
       parts.push(
         '<p style="' + baseStyle + ' text-align: left; text-indent: 0.5in;">' +
-          escapeHtml(essay.nonEmptyParagraphs[i].text) +
-          '</p>'
+          essay.nonEmptyParagraphs[i].html +
+        '</p>'
       );
+    }
+
+    if (activeStyle === 'chicago' && essay.footnotes.length > 0) {
+      parts.push('<p style="' + baseStyle + '">&nbsp;</p>');
+      parts.push('<p style="' + baseStyle + ' text-align: center; font-weight: normal;">Notes</p>');
+      for (var f = 0; f < essay.footnotes.length; f++) {
+        parts.push(
+          '<p style="' + baseStyle + ' text-align: left; text-indent: 0.5in; line-height: 1.5;">' +
+            essay.footnotes[f].html +
+          '</p>'
+        );
+      }
+    }
+
+    if (essay.bibliography.length > 0) {
+      var bibTitleWeight = activeStyle === 'apa' ? 'bold' : 'normal';
+      parts.push('<p style="' + baseStyle + '">&nbsp;</p>');
+      parts.push(
+        '<p style="' + baseStyle + ' text-align: center; font-weight: ' + bibTitleWeight + ';">' +
+          escapeHtml(cfg.bibTitle) +
+        '</p>'
+      );
+      for (var b = 0; b < essay.bibliography.length; b++) {
+        parts.push(
+          '<p style="' + baseStyle + ' text-align: left; padding-left: 0.5in; text-indent: -0.5in;">' +
+            essay.bibliography[b].html +
+          '</p>'
+        );
+      }
     }
 
     parts.push('</div>');
     return parts.join('');
+  }
+
+  function buildBibliographyClipboardPayload(state, styleId) {
+    var activeStyle = styleId || 'mla';
+    var cfg = Citations.getStyleConfig(activeStyle);
+    var bib = Citations.buildBibliography(state, activeStyle);
+    if (bib.length === 0) return { html: '', text: '' };
+
+    var baseStyle =
+      "font-family: 'Times New Roman', Times, serif; font-size: 12pt; line-height: 2; color: #000000; margin: 0; padding: 0;";
+    var weight = activeStyle === 'apa' ? 'bold' : 'normal';
+
+    var htmlParts = ['<div style="' + baseStyle + '">'];
+    htmlParts.push(
+      '<p style="' + baseStyle + ' text-align: center; font-weight: ' + weight + ';">' +
+        escapeHtml(cfg.bibTitle) +
+      '</p>'
+    );
+    var textLines = [cfg.bibTitle];
+
+    for (var i = 0; i < bib.length; i++) {
+      htmlParts.push(
+        '<p style="' + baseStyle + ' text-align: left; padding-left: 0.5in; text-indent: -0.5in;">' +
+          bib[i].html +
+        '</p>'
+      );
+      textLines.push(bib[i].text);
+    }
+    htmlParts.push('</div>');
+
+    return {
+      html: htmlParts.join(''),
+      text: textLines.join('\n\n')
+    };
   }
 
   function legacyCopyPlainText(text) {
@@ -401,14 +706,8 @@
     return success;
   }
 
-  /**
-   * Copies the formatted essay to the clipboard (rich MLA HTML + plain text).
-   */
-  async function copyEssayToClipboard(state) {
-    var plainText = buildPlainText(state);
-    var htmlText = buildMlaClipboardHtml(state);
-
-    if (!plainText.trim()) {
+  async function writeRichOrPlainClipboard(htmlText, plainText) {
+    if (!plainText || !plainText.trim()) {
       return { ok: false, reason: 'empty' };
     }
 
@@ -425,7 +724,7 @@
         await navigator.clipboard.write([item]);
         return { ok: true, mode: 'rich' };
       } catch (err) {
-        // Fall through to writeText
+        // Fall through
       }
     }
 
@@ -434,7 +733,7 @@
         await navigator.clipboard.writeText(plainText);
         return { ok: true, mode: 'plain' };
       } catch (err) {
-        // Fall through to legacy execCommand
+        // Fall through
       }
     }
 
@@ -444,54 +743,159 @@
       : { ok: false, reason: 'blocked' };
   }
 
+  async function copyPlainTextToClipboard(text) {
+    if (!text || !String(text).trim()) {
+      return { ok: false, reason: 'empty' };
+    }
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(String(text));
+        return { ok: true, mode: 'plain' };
+      } catch (err) {
+        // Fall through
+      }
+    }
+    var fallbackOk = legacyCopyPlainText(String(text));
+    return fallbackOk ? { ok: true, mode: 'plain' } : { ok: false, reason: 'blocked' };
+  }
+
+  async function copyEssayToClipboard(state, styleId, enabledSections) {
+    var activeStyle = styleId || 'mla';
+    return writeRichOrPlainClipboard(
+      buildClipboardHtml(state, activeStyle, enabledSections),
+      buildPlainText(state, activeStyle, enabledSections)
+    );
+  }
+
+  async function copyBibliographyToClipboard(state, styleId) {
+    var payload = buildBibliographyClipboardPayload(state, styleId || 'mla');
+    return writeRichOrPlainClipboard(payload.html, payload.text);
+  }
+
   /**
-   * Builds the full printable HTML bundle: MLA essay pages + attached
-   * Student Self-Assessment Summary sheet (on its own clean page).
+   * Builds the full printable HTML bundle: formatted essay (MLA / APA / Chicago),
+   * Works Cited / References / Bibliography page (if sources exist), and
+   * Student Self-Assessment Summary page (when active).
    */
   function buildPrintBundleHtml(state, options) {
     var opts = options || {};
-    var essay = buildAssembledEssay(state);
-    var summary = buildSelfAssessmentSummary(state);
+    var activeStyle = opts.styleId || 'mla';
+    var enabledSections = opts.enabledSections || null;
+    var cfg = Citations.getStyleConfig(activeStyle);
+    var essay = buildAssembledEssay(state, activeStyle, enabledSections);
+    var summary = buildSelfAssessmentSummary(state, activeStyle, enabledSections);
     var includeAssessment = opts.includeAssessment !== undefined
       ? Boolean(opts.includeAssessment)
       : summary.hasAnyActivity;
 
-    var headerHtml = [
-      essay.header.studentName,
-      essay.header.teacherName,
-      essay.header.classPeriod,
-      essay.header.date
-    ]
-      .filter(Boolean)
-      .map(function (line) {
-        return '<p class="mla-heading-line">' + escapeHtml(line) + '</p>';
-      })
-      .join('');
-
-    var titleHtml = essay.title
-      ? '<h1 class="mla-title">' + escapeHtml(essay.title) + '</h1>'
-      : '';
-
     var paragraphsHtml = essay.nonEmptyParagraphs
       .map(function (p) {
-        return '<p class="mla-paragraph">' + escapeHtml(p.text) + '</p>';
+        return '<p class="mla-paragraph">' + p.html + '</p>';
       })
       .join('');
 
-    var runningHeaderHtml = essay.lastName
-      ? '<div class="mla-running-header">' + escapeHtml(essay.lastName) + ' 1</div>'
-      : '<div class="mla-running-header">1</div>';
+    var essaySection = '';
 
-    var essaySection =
-      '<article class="mla-paper print-mla-section">' +
-        runningHeaderHtml +
-        '<div class="mla-heading-block">' + headerHtml + '</div>' +
-        titleHtml +
-        paragraphsHtml +
-      '</article>';
+    if (activeStyle === 'apa') {
+      var apaTitlePage =
+        '<section class="mla-paper print-title-page">' +
+          '<div class="mla-running-header">1</div>' +
+          '<div class="title-page-apa-block">' +
+            (essay.title ? '<p class="apa-title-bold">' + escapeHtml(essay.title) + '</p>' : '') +
+            '<p class="title-page-spacer">&nbsp;</p>' +
+            (essay.header.studentName ? '<p class="title-page-line">' + escapeHtml(essay.header.studentName) + '</p>' : '') +
+            (essay.header.school ? '<p class="title-page-line">' + escapeHtml(essay.header.school) + '</p>' : '') +
+            (essay.header.classPeriod ? '<p class="title-page-line">' + escapeHtml(essay.header.classPeriod) + '</p>' : '') +
+            (essay.header.teacherName ? '<p class="title-page-line">' + escapeHtml(essay.header.teacherName) + '</p>' : '') +
+            (essay.header.date ? '<p class="title-page-line">' + escapeHtml(essay.header.date) + '</p>' : '') +
+          '</div>' +
+        '</section>';
+
+      var apaBody =
+        '<article class="mla-paper print-mla-section print-page-break">' +
+          (essay.title ? '<h1 class="mla-title apa-title-bold">' + escapeHtml(essay.title) + '</h1>' : '') +
+          paragraphsHtml +
+        '</article>';
+
+      essaySection = apaTitlePage + apaBody;
+    } else if (activeStyle === 'chicago') {
+      var chiTitlePage =
+        '<section class="mla-paper print-title-page">' +
+          '<div class="title-page-chicago-top">' +
+            (essay.title ? '<p class="chicago-title-main">' + escapeHtml(essay.title) + '</p>' : '') +
+            (essay.header.subtitle ? '<p class="title-page-line">' + escapeHtml(essay.header.subtitle) + '</p>' : '') +
+          '</div>' +
+          '<div class="title-page-chicago-bottom">' +
+            (essay.header.studentName ? '<p class="title-page-line">' + escapeHtml(essay.header.studentName) + '</p>' : '') +
+            (essay.header.classPeriod ? '<p class="title-page-line">' + escapeHtml(essay.header.classPeriod) + '</p>' : '') +
+            (essay.header.teacherName ? '<p class="title-page-line">' + escapeHtml(essay.header.teacherName) + '</p>' : '') +
+            (essay.header.date ? '<p class="title-page-line">' + escapeHtml(essay.header.date) + '</p>' : '') +
+          '</div>' +
+        '</section>';
+
+      var chiFootnotesHtml = essay.footnotes.length > 0
+        ? '<div class="chicago-footnotes-block">' +
+            '<hr class="chicago-fn-rule">' +
+            essay.footnotes.map(function (fn) {
+              return '<p class="chicago-fn-item">' + fn.html + '</p>';
+            }).join('') +
+          '</div>'
+        : '';
+
+      var chiBody =
+        '<article class="mla-paper print-mla-section print-page-break">' +
+          paragraphsHtml +
+          chiFootnotesHtml +
+        '</article>';
+
+      essaySection = chiTitlePage + chiBody;
+    } else {
+      // MLA 9th Edition
+      var headerHtml = [
+        essay.header.studentName,
+        essay.header.teacherName,
+        essay.header.classPeriod,
+        essay.header.date
+      ]
+        .filter(Boolean)
+        .map(function (line) {
+          return '<p class="mla-heading-line">' + escapeHtml(line) + '</p>';
+        })
+        .join('');
+
+      var titleHtml = essay.title
+        ? '<h1 class="mla-title">' + escapeHtml(essay.title) + '</h1>'
+        : '';
+
+      var runningHeaderHtml = essay.lastName
+        ? '<div class="mla-running-header">' + escapeHtml(essay.lastName) + ' 1</div>'
+        : '<div class="mla-running-header">1</div>';
+
+      essaySection =
+        '<article class="mla-paper print-mla-section">' +
+          runningHeaderHtml +
+          '<div class="mla-heading-block">' + headerHtml + '</div>' +
+          titleHtml +
+          paragraphsHtml +
+        '</article>';
+    }
+
+    // Works Cited / References / Bibliography Page
+    var bibSection = '';
+    if (essay.bibliography.length > 0) {
+      var bibTitleClass = activeStyle === 'apa' ? 'mla-title apa-title-bold' : 'mla-title';
+      var bibEntryClass = activeStyle === 'chicago' ? 'bib-entry bib-entry-chicago' : 'bib-entry';
+      bibSection =
+        '<section class="mla-paper print-bib-section print-page-break">' +
+          '<h2 class="' + bibTitleClass + '">' + escapeHtml(cfg.bibTitle) + '</h2>' +
+          essay.bibliography.map(function (b) {
+            return '<p class="' + bibEntryClass + '">' + b.html + '</p>';
+          }).join('') +
+        '</section>';
+    }
 
     if (!includeAssessment) {
-      return essaySection;
+      return essaySection + bibSection;
     }
 
     var metaBits = [];
@@ -499,6 +903,7 @@
     if (essay.header.classPeriod) metaBits.push('<strong>Class/Period:</strong> ' + escapeHtml(essay.header.classPeriod));
     if (essay.header.date) metaBits.push('<strong>Date:</strong> ' + escapeHtml(essay.header.date));
     if (essay.title) metaBits.push('<strong>Essay Title:</strong> ' + escapeHtml(essay.title));
+    metaBits.push('<strong>Format:</strong> ' + escapeHtml(cfg.shortName));
 
     var checklistRows = summary.checklistItems
       .map(function (item) {
@@ -544,7 +949,7 @@
     var assessmentSection =
       '<section class="print-self-assessment">' +
         '<header class="print-sa-header">' +
-          '<div class="print-sa-kicker">Hosford Essay Builder \u00B7 Hosford Middle School</div>' +
+          '<div class="print-sa-kicker">Hosford Essay Builder \u00B7 ' + escapeHtml(cfg.fullName) + '</div>' +
           '<h2 class="print-sa-title">Student Self-Assessment Summary</h2>' +
           (metaBits.length > 0
             ? '<div class="print-sa-meta">' + metaBits.join(' &nbsp;|&nbsp; ') + '</div>'
@@ -587,17 +992,19 @@
         '</div>' +
       '</section>';
 
-    return essaySection + assessmentSection;
+    return essaySection + bibSection + assessmentSection;
   }
 
   /**
-   * Populates the hidden print bundle and injects dynamic @page MLA header rules.
+   * Populates the hidden print bundle and injects dynamic @page header rules.
    */
   function preparePrintBundle(state, options) {
-    var essay = buildAssembledEssay(state);
+    var opts = options || {};
+    var activeStyle = opts.styleId || 'mla';
+    var essay = buildAssembledEssay(state, activeStyle);
     var bundleEl = document.getElementById('print-bundle');
     if (bundleEl) {
-      bundleEl.innerHTML = buildPrintBundleHtml(state, options);
+      bundleEl.innerHTML = buildPrintBundleHtml(state, opts);
     }
 
     var styleId = 'mla-dynamic-print-style';
@@ -608,7 +1015,10 @@
       document.head.appendChild(styleEl);
     }
 
-    var headerPrefix = essay.lastName ? escapeCssString(essay.lastName) + ' ' : '';
+    var headerPrefix = activeStyle === 'mla' && essay.lastName
+      ? escapeCssString(essay.lastName) + ' '
+      : '';
+
     styleEl.textContent =
       '@media print {\n' +
       '  @page {\n' +
@@ -638,17 +1048,17 @@
       '}\n';
   }
 
-  /**
-   * Prepares the printable MLA essay (+ self-assessment summary) and opens Print/PDF.
-   */
   function printEssay(state, options) {
-    var essay = buildAssembledEssay(state);
-    preparePrintBundle(state, options);
+    var opts = options || {};
+    var activeStyle = opts.styleId || 'mla';
+    var cfg = Citations.getStyleConfig(activeStyle);
+    var essay = buildAssembledEssay(state, activeStyle);
+    preparePrintBundle(state, opts);
 
     var originalTitle = document.title;
     var suggestedFilename = essay.title
       ? essay.title
-      : (essay.lastName ? essay.lastName + ' - MLA Essay' : 'Hosford MLA Essay');
+      : (essay.lastName ? essay.lastName + ' - ' + cfg.shortName + ' Essay' : 'Hosford ' + cfg.shortName + ' Essay');
     document.title = suggestedFilename;
 
     var restoreTitle = function () {
@@ -662,20 +1072,26 @@
   }
 
   global.HosfordExport = {
-    CHECKLIST_ITEMS: CHECKLIST_ITEMS,
+    CHECKLIST_ITEMS: BASE_CHECKLIST_ITEMS,
     PROFICIENCY_LEVELS: PROFICIENCY_LEVELS,
-    RUBRIC_TRAITS: RUBRIC_TRAITS,
+    RUBRIC_TRAITS: BASE_RUBRIC_TRAITS,
+    getChecklistItems: getChecklistItems,
+    getRubricTraits: getRubricTraits,
     escapeHtml: escapeHtml,
     cleanChunk: cleanChunk,
     stitchParagraph: stitchParagraph,
     extractLastName: extractLastName,
     formatTodayMla: formatTodayMla,
+    formatTodayForStyle: formatTodayForStyle,
     buildAssembledEssay: buildAssembledEssay,
     countEssayWords: countEssayWords,
     buildSelfAssessmentSummary: buildSelfAssessmentSummary,
     buildPlainText: buildPlainText,
-    buildMlaClipboardHtml: buildMlaClipboardHtml,
+    buildMlaClipboardHtml: buildClipboardHtml,
+    buildClipboardHtml: buildClipboardHtml,
+    copyPlainTextToClipboard: copyPlainTextToClipboard,
     copyEssayToClipboard: copyEssayToClipboard,
+    copyBibliographyToClipboard: copyBibliographyToClipboard,
     buildPrintBundleHtml: buildPrintBundleHtml,
     preparePrintBundle: preparePrintBundle,
     printEssay: printEssay
